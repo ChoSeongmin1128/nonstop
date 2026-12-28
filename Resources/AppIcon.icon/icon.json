@@ -1,0 +1,11 @@
+{
+  "fill" : { "automatic-gradient" : "srgb:0.16471,0.45098,0.31765,1.00000" },
+  "groups" : [
+    {
+      "layers" : [ { "glass" : true, "image-name" : "mobius.svg", "name" : "mobius" } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : false, "value" : 0.4 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

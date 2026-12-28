@@ -1,0 +1,76 @@
+import AppKit
+import IOKit.pwr_mgt
+import NonstopCore
+import os
+
+@MainActor
+final class MacScreenControl: ScreenControl {
+    private static let logger = Logger(subsystem: NonstopBundleIdentifier.app, category: "MacScreenControl")
+
+    private let mouseMonitor = RealMouseMonitor()
+    private let backlightController = BacklightController()
+    private var keepDisplaysOnAssertion: IOPMAssertionID?
+
+    // 지난번에 되돌리지 못하고 끝난 밝기를 되돌림
+    init() { restoreLeftoverBrightness() }
+
+    var hasExternalDisplay: Bool { OnlineDisplays.all().contains { CGDisplayIsBuiltin($0) == 0 } }
+
+    var timeSinceLastKeyPress: TimeInterval {
+        [CGEventType.keyDown, .flagsChanged].map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min()!
+    }
+
+    var areDisplaysKeptOnByAnotherApp: Bool {
+        var assertionsByProcess: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsByProcess(&assertionsByProcess) == kIOReturnSuccess, let assertions = assertionsByProcess?.takeRetainedValue() as? [Int: [[String: Any]]] else { return false }
+        let otherApps = assertions.filter { $0.key != Int(getpid()) }
+        return otherApps.values.joined().contains { assertion in
+            let type = assertion[kIOPMAssertionTypeKey] as? String, level = assertion[kIOPMAssertionLevelKey] as? Int
+            return level == kIOPMAssertionLevelOn && [kIOPMAssertPreventUserIdleDisplaySleep, kIOPMAssertionTypeNoDisplaySleep].contains(type)
+        }
+    }
+
+    func startWatchingMouse(onUse: @escaping @MainActor () -> Void) { mouseMonitor.start(onUse: onUse) }
+
+    func stopWatchingMouse() { mouseMonitor.stop() }
+
+    func setDisplaysKeptOn(_ areKeptOn: Bool) {
+        if areKeptOn, keepDisplaysOnAssertion == nil {
+            var assertion = IOPMAssertionID(0)
+            let result = IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Nonstop" as CFString, &assertion)
+            if result == kIOReturnSuccess { keepDisplaysOnAssertion = assertion } else { Self.logger.error("화면 켬 요청 실패 \(result)") }
+        } else if !areKeptOn, let assertion = keepDisplaysOnAssertion {
+            IOPMAssertionRelease(assertion)
+            keepDisplaysOnAssertion = nil
+        }
+    }
+
+    func wakeDisplays() {
+        var assertion = IOPMAssertionID(0)
+        let result = IOPMAssertionDeclareUserActivity("Nonstop" as CFString, kIOPMUserActiveLocal, &assertion)
+        if result != kIOReturnSuccess { Self.logger.error("화면을 켜지 못함 \(result)") }
+    }
+
+    // 감마를 0으로 하면 사람에게는 검게 보이지만 화면 캡처는 그대로임. 앱이 끝나면 macOS가 감마를 되돌림
+    func darkenDisplays(_ darkening: UnusedScreenSettings.Darkening) {
+        Self.logger.notice("화면을 어둡게 함: \(darkening.rawValue)")
+        for display in OnlineDisplays.all() { CGSetDisplayTransferByFormula(display, 0, 0, 1, 0, 0, 1, 0, 0, 1) }
+        backlightController.darken(darkening)
+    }
+
+    func restoreDisplays() {
+        Self.logger.notice("화면을 되돌림")
+        CGDisplayRestoreColorSyncSettings()
+        backlightController.restore()
+    }
+
+    func waitUntilDisplaysAreRestored() async { await backlightController.waitUntilFinished() }
+
+    func restoreLeftoverBrightness() { backlightController.restore() }
+
+    func lockScreen() {
+        guard let lockScreenImmediately = PrivateFrameworkFunction.lockScreenImmediately else { return Self.logger.error("화면을 잠글 수 없음") }
+        let result = lockScreenImmediately()
+        if result != 0 { Self.logger.error("화면 잠금 실패 \(result)") }
+    }
+}
