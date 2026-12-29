@@ -1,12 +1,10 @@
 import NonstopCore
 import Sparkle
-import os
 
 // Sparkle의 창을 띄우지 않고, 찾은 버전을 바로 받아 둔 뒤 설치만 사용자가 누를 때까지 미룸
 @MainActor
 final class SparkleUpdater: NSObject {
-    private static let logger = Logger(subsystem: NonstopBundleIdentifier.app, category: "SparkleUpdater")
-
+    private let log = TroubleshootingLog.shared
     private let appUpdate: AppUpdate
     private let willRelaunch: () -> Void
     private var versionBeingDownloaded = ""
@@ -20,7 +18,7 @@ final class SparkleUpdater: NSObject {
     func start(for bundle: Bundle = .main) {
         guard bundle.object(forInfoDictionaryKey: "SUPublicEDKey") != nil else { return }
         let updater = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: self, delegate: self)
-        do { try updater.start() } catch { return Self.logger.error("업데이트를 시작하지 못함: \(error)") }
+        do { try updater.start() } catch { return log.note(.update, "시작하지 못함: \(error.logText)") }
         self.updater = updater
         appUpdate.connect(
             checksAutomatically: updater.automaticallyChecksForUpdates,
@@ -31,7 +29,10 @@ final class SparkleUpdater: NSObject {
 }
 
 extension SparkleUpdater: @MainActor SPUUpdaterDelegate {
-    func updaterWillRelaunchApplication(_ updater: SPUUpdater) { willRelaunch() }
+    func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
+        log.note(.update, "\(versionBeingDownloaded)로 바꾸고 다시 엶")
+        willRelaunch()
+    }
 }
 
 extension SparkleUpdater: @MainActor SPUUserDriver {
@@ -44,6 +45,7 @@ extension SparkleUpdater: @MainActor SPUUserDriver {
 
     func showUpdateFound(with appcastItem: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void) {
         versionBeingDownloaded = appcastItem.displayVersionString
+        log.note(.update, "\(versionBeingDownloaded)를 찾음")
         if appcastItem.isInformationOnlyUpdate {
             reply(.dismiss)
         } else if state.stage == .installing {
@@ -56,16 +58,21 @@ extension SparkleUpdater: @MainActor SPUUserDriver {
     }
 
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
-        appUpdate.didBecomeReady(version: versionBeingDownloaded) { reply(.install) }
+        log.note(.update, "\(versionBeingDownloaded)를 받아 둠")
+        appUpdate.didBecomeReady(version: versionBeingDownloaded) { [log, versionBeingDownloaded] in
+            log.note(.update, "\(versionBeingDownloaded) 설치를 누름")
+            reply(.install)
+        }
     }
 
     func showUpdateNotFoundWithError(_ error: any Error, acknowledgement: @escaping () -> Void) {
+        log.note(.update, "새 버전 없음")
         appUpdate.didFindNothing()
         acknowledgement()
     }
 
     func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
-        Self.logger.error("업데이트 실패: \(error)")
+        log.note(.update, "실패: \(error.logText)")
         appUpdate.didFail(message: error.localizedDescription)
         acknowledgement()
     }

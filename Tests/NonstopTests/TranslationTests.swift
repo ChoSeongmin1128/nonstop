@@ -39,8 +39,8 @@ struct TranslationTests {
 
     @Test func noKoreanTextIsLeftOutOfTranslation() throws {
         let usesByFile = try StringsUsedInCode.extracted.get().usesByFile
-        // 이 파일의 한국어는 화면에 보이는 글이 아니라 입력한 글에서 찾는 말임
-        for file in StringsUsedInCode.sourceFiles(in: "Sources") where file.lastPathComponent != "EndTimeText+TypedText.swift" {
+        // 여기의 한국어는 화면에 보이는 글이 아니라 입력한 글에서 찾는 말과 기록에 적는 말임
+        for file in StringsUsedInCode.sourceFiles(in: "Sources") where file.lastPathComponent != "EndTimeText+TypedText.swift" && !file.path.contains("/Troubleshooting/") {
             let translatedLines = Dictionary(grouping: usesByFile[file.path] ?? [], by: \.location.startingLine)
             var isInsideTranslatedBlock = false
             for (index, line) in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n").enumerated() {
@@ -49,7 +49,7 @@ struct TranslationTests {
                     isInsideTranslatedBlock = !isInsideTranslatedBlock && !uses.isEmpty
                     continue
                 }
-                if isInsideTranslatedBlock || line.contains("logger.") { continue }
+                if isInsideTranslatedBlock || line.contains("logger.") || line.contains(".note(") { continue }
                 let koreanLiterals = stringLiterals(in: line).filter { !$0.isDefaultValueOrComment && hasKorean($0.text) }
                 #expect(koreanLiterals.count <= uses.filter { hasKorean($0.key) }.count, "\(file.lastPathComponent):\(index + 1) \(line)")
             }

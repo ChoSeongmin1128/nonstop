@@ -24,7 +24,7 @@ public struct PmsetSleepControl: SystemSleepControl {
         do {
             try pmset.run()
         } catch {
-            Self.logger.error("pmset을 실행하지 못함: \(error)")
+            Self.logger.error("pmset을 실행하지 못함: \(error.logText, privacy: .public)")
             return false
         }
         guard pmsetExit.wait(timeout: deadline) == .success else {

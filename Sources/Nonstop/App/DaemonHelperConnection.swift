@@ -67,9 +67,15 @@ final class DaemonHelperConnection: HelperConnection {
                 continuation.resume(returning: .failure(error))
             }
         }
-        guard case .success(let reply) = result else { throw HelperConnectionError.notConnected }
-        if case .failed(let failure) = reply { throw failure }
-        return reply
+        switch result {
+        case .success(.failed(let failure)):
+            TroubleshootingLog.shared.note(.helper, "요청을 거절함: \(failure.logText)")
+            throw failure
+        case .success(let reply): return reply
+        case .failure(let error):
+            TroubleshootingLog.shared.note(.helper, "요청을 보내지 못함: \(error.logText)")
+            throw HelperConnectionError.notConnected
+        }
     }
 
     private func currentSession() throws -> XPCSession {

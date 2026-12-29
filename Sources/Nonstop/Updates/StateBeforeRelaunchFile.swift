@@ -1,11 +1,8 @@
 import Foundation
 import NonstopCore
-import os
 
 // 업데이트하느라 앱이 다시 열려도 켜 둔 것과 고른 시간이 이어지게, 끝나기 전에 적어 두고 다음에 열 때 한 번 읽음
 struct StateBeforeRelaunchFile {
-    private static let logger = Logger(subsystem: NonstopBundleIdentifier.app, category: "StateBeforeRelaunchFile")
-
     struct State: Codable, Equatable {
         var date: Date
         var commandsToRequestAgain: [NonstopCommand]
@@ -23,7 +20,7 @@ struct StateBeforeRelaunchFile {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(state).write(to: url, options: .atomic)
         } catch {
-            Self.logger.error("다시 열기 전 상태를 적지 못함: \(error)")
+            TroubleshootingLog.shared.note(.update, "다시 열기 전 상태를 적지 못함: \(error.logText)")
         }
     }
 

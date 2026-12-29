@@ -26,6 +26,14 @@ enum OnlineDisplays {
         !isBuiltIn && !(vendorNumber == placeholderVendorNumber && modelNumber == placeholderModelNumber)
     }
 
+    // 0은 앱이 검게 한 것이고 1이 평소임
+    static func maximumGamma(of display: CGDirectDisplayID) -> Float? {
+        let capacity = CGDisplayGammaTableCapacity(display)
+        var red = [CGGammaValue](repeating: 0, count: Int(capacity)), green = red, blue = red, count: UInt32 = 0
+        guard CGGetDisplayTransferByTable(display, capacity, &red, &green, &blue, &count) == .success else { return nil }
+        return (red + green + blue).max()
+    }
+
     private static func fourCharacterCode(_ text: String) -> UInt32 { text.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
 
     static func all() -> [CGDirectDisplayID] {

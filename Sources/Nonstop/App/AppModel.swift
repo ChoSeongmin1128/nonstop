@@ -302,6 +302,7 @@ final class AppModel {
 
     // 켜진 이유는 도우미만 기억하므로, 도우미가 죽어도 이어지도록 다시 연결하면 되살림
     private func helperDidDisconnect() {
+        TroubleshootingLog.shared.note(.helper, "연결이 끊김")
         // 처음 연결하기 전에 끊긴 것이면 아는 상태가 없으므로 아무것도 시키지 않음
         if helper.approval == .granted, hasReceivedStatus { commandsLostWithHelper = status.commandsToRequestAgain }
         hasReceivedStatus = false
@@ -315,19 +316,31 @@ final class AppModel {
         while helper.approval == .granted {
             do {
                 try await attachToHelperIfNeeded()
+                TroubleshootingLog.shared.note(.helper, "연결됨\(failureCount == 0 ? "" : "(\(failureCount)번 실패한 뒤)")")
                 if let shownMessage, errorMessage == shownMessage { errorMessage = nil }
                 return
             } catch {
                 failureCount += 1
                 // 첫 실패는 옛 도우미가 새 도우미로 바뀌는 동안일 수 있음.
                 // 앱을 지우고 맥을 다시 켠 뒤 다시 설치하면, macOS는 도우미가 허용됐다고 답하면서도 띄우지 않으므로 다시 등록함
-                if failureCount == 2 { try? helper.registerApprovedHelperAgain() }
+                if failureCount == 2 { registerHelperAgain() }
+                // 끝없이 다시 시도하므로 처음 몇 번만 적음
+                if failureCount <= 3 { TroubleshootingLog.shared.note(.helper, "연결 실패 \(failureCount)번째: \(error.logText)") }
                 if failureCount == 3 {
                     shownMessage = error.localizedDescription
                     errorMessage = shownMessage
                 }
                 try? await Task.sleep(for: failureCount <= 2 ? firstReattachInterval : reattachInterval)
             }
+        }
+    }
+
+    private func registerHelperAgain() {
+        do {
+            try helper.registerApprovedHelperAgain()
+            TroubleshootingLog.shared.note(.helper, "다시 등록함")
+        } catch {
+            TroubleshootingLog.shared.note(.helper, "다시 등록하지 못함: \(error.logText)")
         }
     }
 

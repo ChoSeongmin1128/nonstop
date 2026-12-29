@@ -13,14 +13,18 @@ final class UnusedScreenController {
         var locksWhenLidOpens = false
     }
 
+    enum Use { case openingApp, mouse, key, inputWhileLockedOrOff, turningOnOrOff, lid, displaysWaking, videoOrMeeting }
+
     var onLockFailure: () -> Void = {}
     var onDisplaysHiddenChange: (Bool) -> Void = { _ in }
 
     private let screenControl: any ScreenControl
     private let now: () -> Date
+    private let log: TroubleshootingLog
     private var state = FollowedState()
     private var plan = ScreenPlan(for: ScreenSituation())
     private var lastUseDate: Date
+    private var lastUse = Use.openingApp
     private var hasLockedSinceLastUse = false
     // 어두운 동안 Nonstop이 저절로 꺼지면, 자는 사람 앞에서 화면이 밝아지지 않게 입력이 있을 때까지 어두운 채로 둠
     private var darkeningKeptWhileOff: UnusedScreenSettings.Darkening?
@@ -30,9 +34,10 @@ final class UnusedScreenController {
     private var isQuitting = false
     private var nextCheck: Task<Void, Never>?
 
-    init(screenControl: any ScreenControl, now: @escaping () -> Date = { .now }) {
+    init(screenControl: any ScreenControl, now: @escaping () -> Date = { .now }, log: TroubleshootingLog = .shared) {
         self.screenControl = screenControl
         self.now = now
+        self.log = log
         lastUseDate = now()
     }
 
@@ -58,11 +63,11 @@ final class UnusedScreenController {
             if let darkeningBefore {
                 darkeningKeptWhileOff = newState.isNonstopOn ? nil : darkeningBefore
             } else {
-                noteUse()
+                noteUse(.turningOnOrOff)
             }
         }
         // 덮개를 여닫은 것도 맥을 쓴 것으로 봄
-        if newState.isLidClosed != previousState.isLidClosed { noteUse() }
+        if newState.isLidClosed != previousState.isLidClosed { noteUse(.lid) }
         let hasOpenedLid = previousState.isLidClosed && !newState.isLidClosed
         if hasOpenedLid, newState.isNonstopOn, newState.locksWhenLidOpens { lockScreen() }
         carryOutPlan()
@@ -78,7 +83,7 @@ final class UnusedScreenController {
     func displaysDidWake() {
         guard !isQuitting else { return }
         if darkeningKeptWhileOff != nil, !state.isRequestedByAgent {
-            noteUse()
+            noteUse(.displaysWaking)
             carryOutPlan()
         } else if plan.darkening == nil {
             screenControl.restoreLeftoverBrightness()
@@ -88,7 +93,10 @@ final class UnusedScreenController {
     func restoreBeforeQuitting() async {
         isQuitting = true
         nextCheck?.cancel()
-        if plan.darkening != nil { screenControl.restoreDisplays() }
+        if plan.darkening != nil {
+            log.note(.screen, "되돌리기 시작. 까닭: 앱을 끝냄")
+            screenControl.restoreDisplays()
+        }
         plan = ScreenPlan(for: ScreenSituation())
         await screenControl.waitUntilDisplaysAreRestored()
     }
@@ -97,12 +105,19 @@ final class UnusedScreenController {
         noteInput()
         var newPlan = currentPlan()
         if newPlan.darkening != nil, plan.darkening == nil, screenControl.isAnotherAppShowingVideoOrMeeting {
-            noteUse()
+            if lastUse != .videoOrMeeting { log.note(.screen, "다른 앱의 영상이나 회의가 있어 어둡게 하지 않음") }
+            noteUse(.videoOrMeeting)
             newPlan = currentPlan()
         }
         screenControl.setDisplaysKeptOn(newPlan.keepsDisplaysOn)
         if newPlan.darkening != plan.darkening {
-            if let darkening = newPlan.darkening { screenControl.darkenDisplays(darkening) } else { screenControl.restoreDisplays() }
+            if let darkening = newPlan.darkening {
+                log.note(.screen, "어둡게 함(\(darkening.rawValue)). 입력 없이 \(Int(now().timeIntervalSince(lastUseDate)))초, 마지막은 \(lastUse.logText)")
+                screenControl.darkenDisplays(darkening)
+            } else {
+                log.note(.screen, "되돌리기 시작. 마지막은 \(lastUse.logText), 에이전트의 요청 \(state.isRequestedByAgent ? "있음" : "없음")")
+                screenControl.restoreDisplays()
+            }
         }
         if newPlan.locksScreen, !hasLockedSinceLastUse {
             hasLockedSinceLastUse = true
@@ -137,7 +152,7 @@ final class UnusedScreenController {
         // 꺼진 모니터는 밝기 명령을 놓치므로 깨어난 뒤에 되돌림
         if plan.darkening != nil, screenControl.areDisplaysAsleep { return }
         let lastKeyPressDate = now().addingTimeInterval(-screenControl.timeSinceLastKeyPress)
-        if lastKeyPressDate.timeIntervalSince(lastUseDate) > 1 { noteUse(at: lastKeyPressDate) }
+        if lastKeyPressDate.timeIntervalSince(lastUseDate) > 1 { noteUse(.key, at: lastKeyPressDate) }
         noteEveryInputIfNeeded()
     }
 
@@ -149,12 +164,13 @@ final class UnusedScreenController {
         }
         let start = startOfWatchingEveryInput ?? now()
         startOfWatchingEveryInput = start
-        if now().addingTimeInterval(-screenControl.timeSinceLastInput).timeIntervalSince(start) > 1 { noteUse() }
+        if now().addingTimeInterval(-screenControl.timeSinceLastInput).timeIntervalSince(start) > 1 { noteUse(.inputWhileLockedOrOff) }
     }
 
-    private func noteUse() { noteUse(at: now()) }
+    private func noteUse(_ use: Use) { noteUse(use, at: now()) }
 
-    private func noteUse(at date: Date) {
+    private func noteUse(_ use: Use, at date: Date) {
+        lastUse = use
         lastUseDate = date
         hasLockedSinceLastUse = false
         darkeningKeptWhileOff = nil
@@ -168,7 +184,7 @@ final class UnusedScreenController {
         guard needsWatching else { return screenControl.stopWatchingMouse() }
         screenControl.startWatchingMouse { [weak self] in
             guard let self else { return }
-            noteUse()
+            noteUse(.mouse)
             if plan.darkening != nil { carryOutPlan() }
         }
     }

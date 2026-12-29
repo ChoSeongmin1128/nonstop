@@ -24,7 +24,7 @@ struct SleepDisabledKeeper {
         do {
             try markFile.create()
         } catch {
-            Self.logger.error("켬 표시를 남기지 못함: \(error)")
+            Self.logger.error("켬 표시를 남기지 못함: \(error.logText, privacy: .public)")
             return .couldNotTurnOn
         }
         hasTurnedOn = true
@@ -43,7 +43,7 @@ struct SleepDisabledKeeper {
             hasTurnedOn = false
             return nil
         } catch {
-            Self.logger.error("켬 표시를 지우지 못함: \(error)")
+            Self.logger.error("켬 표시를 지우지 못함: \(error.logText, privacy: .public)")
             return .couldNotRestore
         }
     }

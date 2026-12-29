@@ -10,12 +10,15 @@ private final class FakeMonitor: DimmableMonitor, Sendable {
         var isOn = true
         var brightnessAfterWaking: Int?
         var numberOfReadsUntilItChanges = 0
+        var ignoresBrightness = false
         var commands: [String] = []
     }
 
-    let id = "dell"
+    let id: String
     let state = OSAllocatedUnfairLock(initialState: State())
     var current: State { state.withLock { $0 } }
+
+    init(id: String = "dell") { self.id = id }
 
     func value(of feature: ExternalMonitor.Feature) async -> Int? {
         state.withLock { state in
@@ -35,10 +38,10 @@ private final class FakeMonitor: DimmableMonitor, Sendable {
 
     func setValue(_ value: Int, of feature: ExternalMonitor.Feature) async -> Bool {
         state.withLock { state in
-            if feature == .brightness { state.brightness = value } else { state.isOn = value == ExternalMonitor.PowerValue.on }
+            if feature == .brightness { if !state.ignoresBrightness { state.brightness = value } } else { state.isOn = value == ExternalMonitor.PowerValue.on }
             state.commands.append(feature == .brightness ? "밝기 \(value)" : "켬")
+            return feature == .power || state.brightness == value
         }
-        return true
     }
 
     func turnOff() {
@@ -52,13 +55,18 @@ private final class FakeMonitor: DimmableMonitor, Sendable {
 @MainActor
 struct BacklightControllerTests {
     private let monitor = FakeMonitor()
+    private let isBlack = OSAllocatedUnfairLock(initialState: false)
     private let file = BrightnessFile(url: makeTemporaryTestFolder().appending(path: "brightness.json"))
 
-    private func makeController(pause: Duration = .milliseconds(1)) -> BacklightController {
-        let monitor = monitor
+    private func makeController(log: TroubleshootingLog = TroubleshootingLog(), monitors: (@Sendable () -> [any DimmableMonitor])? = nil) -> BacklightController {
+        let monitor = monitor, isBlack = isBlack
         return BacklightController(
-            file: file, backlights: ConnectedBacklights(litBuiltInDisplay: { nil }, externalMonitors: { [monitor] }),
-            timing: BacklightController.RestoreTiming(pauseBetweenAttempts: pause)
+            file: file,
+            backlights: ConnectedBacklights(
+                litBuiltInDisplay: { nil }, externalMonitors: monitors ?? { [monitor] }, hasBlackDisplay: { isBlack.withLock { $0 } },
+                restoreColors: { isBlack.withLock { $0 = false } }, displayLogText: { "감마 \(isBlack.withLock { $0 } ? 0 : 1)" }
+            ),
+            timing: BacklightController.RestoreTiming(pauseBetweenAttempts: .milliseconds(1)), log: log
         )
     }
 
@@ -141,5 +149,94 @@ struct BacklightControllerTests {
         monitor.state.withLock { $0.brightness = 40 }
         try await waitUntil { file.load().isEmpty }
         #expect(monitor.current.brightness == 40)
+    }
+
+    @Test func savedBrightnessIsSentAfterABlackScreenEvenIfTheMonitorAnswersAnotherOne() async throws {
+        let controller = makeController()
+        controller.darken(.black)
+        try await waitUntil { monitor.current.brightness == 0 }
+        monitor.state.withLock { $0.brightness = 75 }
+        controller.restore()
+        try await waitUntil { file.load().isEmpty }
+        #expect(monitor.current.brightness == 70)
+    }
+
+    @Test func turningOffLeavesTheBrightnessAlone() async throws {
+        let controller = makeController()
+        controller.darken(.monitorOff)
+        try await waitUntil { !monitor.current.isOn }
+        #expect(monitor.current.commands == ["끔"])
+        #expect(file.load().externalMonitors == ["dell": 70])
+    }
+
+    @Test func brightnessOfAMonitorConnectedWhileAnotherIsRestoredIsKept() async throws {
+        let monitor = monitor, other = FakeMonitor(id: "other"), isOtherConnected = OSAllocatedUnfairLock(initialState: false)
+        file.save(BrightnessBeforeDarkening(externalMonitors: ["dell": 70, "other": 50], turnedOffMonitors: ["dell", "other"]))
+        other.state.withLock { $0.ignoresBrightness = true }
+        // 다섯 번째로 확인할 때 연결됨
+        let controller = makeController { isOtherConnected.withLock { $0 } ? [monitor, other] : [monitor] }
+        controller.restore()
+        try await waitUntil { monitor.current.commands.count >= 4 }
+        isOtherConnected.withLock { $0 = true }
+        try await waitUntil { file.load().externalMonitors["dell"] == nil }
+        #expect(file.load().externalMonitors == ["other": 50])
+    }
+
+    @Test func monitorThatDoesNotComeBackIsNotTurnedOffAgain() async throws {
+        let controller = makeController()
+        controller.darken(.monitorOff)
+        try await waitUntil { !monitor.current.isOn }
+        monitor.state.withLock {
+            $0.brightness = 0
+            $0.ignoresBrightness = true
+        }
+        controller.restore()
+        controller.darken(.monitorOff)
+        await controller.waitUntilFinished()
+        controller.darken(.monitorOff)
+        controller.restore()
+        await controller.waitUntilFinished()
+        #expect(monitor.current.commands.filter { $0 == "끔" }.count == 1)
+        #expect(file.load().externalMonitors == ["dell": 70])
+    }
+
+    @Test func colorsLeftBlackAreRestoredAgainUnlessTheScreenIsDarkenedAgain() async throws {
+        let controller = makeController()
+        controller.darken(.black)
+        try await waitUntil { monitor.current.brightness == 0 }
+        isBlack.withLock { $0 = true }
+        controller.restore()
+        try await waitUntil { file.load().isEmpty }
+        #expect(!isBlack.withLock { $0 })
+        controller.darken(.black)
+        try await waitUntil { monitor.current.brightness == 0 }
+        controller.restore()
+        isBlack.withLock { $0 = true }
+        controller.darken(.black)
+        try await waitUntil { file.load().externalMonitors == ["dell": 70] && monitor.current.commands.last == "밝기 0" }
+        #expect(isBlack.withLock { $0 })
+    }
+
+    // 2026-12-29 20:31처럼 화면이 보이지 않을 때, 기록만 보고 밝기 때문인지 색 때문인지 가를 수 있어야 함
+    @Test(arguments: [(brightnessAfterWaking: 0, isLeftBlack: false), (70, true)]) func logTellsWhyTheScreenCannotBeSeen(brightnessAfterWaking: Int, isLeftBlack: Bool) async throws {
+        let folder = makeTemporaryTestFolder(), log = TroubleshootingLog()
+        log.startWriting(to: folder, keepingDays: nil)
+        let controller = makeController(log: log)
+        controller.darken(.monitorOff)
+        try await waitUntil { !monitor.current.isOn }
+        isBlack.withLock { $0 = isLeftBlack }
+        monitor.state.withLock {
+            $0.brightnessAfterWaking = brightnessAfterWaking
+            $0.numberOfReadsUntilItChanges = 2
+        }
+        controller.restore()
+        try await waitUntil { file.load().isEmpty }
+        await controller.waitUntilFinished()
+        let name = try #require(FileManager.default.contentsOfDirectory(atPath: folder.path).first)
+        let text = try String(contentsOf: folder.appending(path: name), encoding: .utf8)
+        #expect(text.contains("전원 4 -> 1"))
+        #expect(text.contains("밝기 0, 되돌릴 값 70") == !isLeftBlack)
+        #expect(text.contains("색이 아직 검어서 다시 되돌림. 화면 감마 0") == isLeftBlack)
+        #expect(text.contains(/되돌리기를 끝냄.*밝기 70 전원 1, 화면 감마 1/))
     }
 }

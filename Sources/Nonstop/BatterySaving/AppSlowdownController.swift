@@ -77,8 +77,10 @@ final class AppSlowdownController {
 
     func change(to newState: FollowedState) {
         guard newState != state else { return }
+        let isSavingBatteryChanged = newState.isSavingBattery != state.isSavingBattery
         state = newState
         restoreOrSlowApps()
+        if isSavingBatteryChanged { TroubleshootingLog.shared.note(.slowdown, "\(newState.isSavingBattery ? "느리게 하기 시작" : "되돌림"). 느린 프로세스 \(slowedProcesses?.identities.count ?? 0)개") }
         showApps(in: ProcessSnapshot(processControl.processes))
     }
 

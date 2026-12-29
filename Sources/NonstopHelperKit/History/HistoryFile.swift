@@ -30,7 +30,7 @@ public final class HistoryFile {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(newEntries).write(to: url, options: .atomic)
         } catch {
-            Self.logger.error("기록을 저장하지 못함: \(error)")
+            Self.logger.error("기록을 저장하지 못함: \(error.logText, privacy: .public)")
         }
     }
 
@@ -39,7 +39,7 @@ public final class HistoryFile {
         do {
             return try JSONDecoder().decode([HistoryEntry].self, from: Data(contentsOf: url))
         } catch {
-            Self.logger.error("기록을 읽지 못함: \(error)")
+            Self.logger.error("기록을 읽지 못함: \(error.logText, privacy: .public)")
             moveUnreadableFileAside()
             return []
         }
@@ -51,7 +51,7 @@ public final class HistoryFile {
         do {
             try FileManager.default.moveItem(at: url, to: asideURL)
         } catch {
-            Self.logger.error("읽지 못한 기록을 옮기지 못함: \(error)")
+            Self.logger.error("읽지 못한 기록을 옮기지 못함: \(error.logText, privacy: .public)")
             canOverwriteFile = false
         }
     }

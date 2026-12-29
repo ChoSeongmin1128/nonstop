@@ -1,12 +1,9 @@
 import AppKit
 import IOKit.pwr_mgt
 import NonstopCore
-import os
 
 @MainActor
 final class MacScreenControl: ScreenControl {
-    private static let logger = Logger(subsystem: NonstopBundleIdentifier.app, category: "MacScreenControl")
-
     // CGEventTypes.h의 kCGAnyInputEventType
     private static let anyInput = CGEventType(rawValue: ~0)!
 
@@ -54,7 +51,7 @@ final class MacScreenControl: ScreenControl {
         if areKeptOn, keepDisplaysOnAssertion == nil {
             var assertion = IOPMAssertionID(0)
             let result = IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Nonstop" as CFString, &assertion)
-            if result == kIOReturnSuccess { keepDisplaysOnAssertion = assertion } else { Self.logger.error("화면 켬 요청 실패 \(result)") }
+            if result == kIOReturnSuccess { keepDisplaysOnAssertion = assertion } else { TroubleshootingLog.shared.note(.screen, "화면 켬 요청 실패 \(result)") }
         } else if !areKeptOn, let assertion = keepDisplaysOnAssertion {
             IOPMAssertionRelease(assertion)
             keepDisplaysOnAssertion = nil
@@ -64,18 +61,19 @@ final class MacScreenControl: ScreenControl {
     func wakeDisplays() {
         var assertion = IOPMAssertionID(0)
         let result = IOPMAssertionDeclareUserActivity("Nonstop" as CFString, kIOPMUserActiveLocal, &assertion)
-        if result != kIOReturnSuccess { Self.logger.error("화면을 켜지 못함 \(result)") }
+        if result != kIOReturnSuccess { TroubleshootingLog.shared.note(.screen, "화면을 켜지 못함 \(result)") }
     }
 
     // 감마를 0으로 하면 사람에게는 검게 보이지만 화면 캡처는 그대로임. 앱이 끝나면 macOS가 감마를 되돌림
     func darkenDisplays(_ darkening: UnusedScreenSettings.Darkening) {
-        Self.logger.notice("화면을 어둡게 함: \(darkening.rawValue, privacy: .public)")
-        for display in OnlineDisplays.all() { CGSetDisplayTransferByFormula(display, 0, 0, 1, 0, 0, 1, 0, 0, 1) }
         backlightController.darken(darkening)
+        for display in OnlineDisplays.all() {
+            let result = CGSetDisplayTransferByFormula(display, 0, 0, 1, 0, 0, 1, 0, 0, 1)
+            if result != .success { TroubleshootingLog.shared.note(.screen, "화면 \(display)을 검게 하지 못함 \(result.rawValue)") }
+        }
     }
 
     func restoreDisplays() {
-        Self.logger.notice("화면을 되돌림")
         CGDisplayRestoreColorSyncSettings()
         backlightController.restore()
     }
@@ -86,11 +84,11 @@ final class MacScreenControl: ScreenControl {
 
     func lockScreen() -> Bool {
         guard let lockScreenImmediately = PrivateFrameworkFunction.lockScreenImmediately else {
-            Self.logger.error("화면을 잠그는 함수가 없음")
+            TroubleshootingLog.shared.note(.screen, "화면을 잠그는 함수가 없음")
             return false
         }
         let result = lockScreenImmediately()
-        if result != 0 { Self.logger.error("화면 잠금 실패 \(result)") }
+        TroubleshootingLog.shared.note(.screen, result == 0 ? "화면을 잠금" : "화면 잠금 실패 \(result)")
         return result == 0
     }
 }

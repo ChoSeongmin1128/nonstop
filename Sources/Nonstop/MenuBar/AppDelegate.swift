@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private lazy var appSlowdownController = AppSlowdownController(appUsageList: model.appUsageList) { [model] in model.reportSlowedProcesses($0, onFinish: $1) }
 
+    private let systemEventRecorder = SystemEventRecorder()
     private lazy var sparkleUpdater = SparkleUpdater(appUpdate: model.appUpdate) { [model] in model.saveStateBeforeRelaunching() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -26,6 +27,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func start(showsPanel: Bool) {
+        TroubleshootingLog.shared.startWriting(keepingDays: model.settings.historyRetention.numberOfDays)
+        TroubleshootingLog.shared.note(.app, "시작. \(Self.versionText), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        systemEventRecorder.startRecording(model)
         // Sparkle을 시작하기 전에 봐야 처음인지 알 수 있음
         let isFirstOpening = FirstOpening(defaults: .standard).takeIsFirst()
         NSApp.mainMenu = AppMainMenu.make(openSettingsTarget: self, openSettingsAction: #selector(openSettings))
@@ -47,12 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // 옮긴 앱을 열고 끝나는 중이면 아직 시작한 것이 없음
         guard menuBarItemController != nil else { return .terminateNow }
+        TroubleshootingLog.shared.note(.app, "끝내기 시작. \(Self.isAskedToQuitByAnotherProcess ? "다른 프로그램이나 macOS의 요청" : "앱 안에서 고름")")
         // 입력하던 칸의 값을 저장하게 함
         sender.windows.forEach { $0.makeFirstResponder(nil) }
         appSlowdownController.restoreBeforeQuitting()
         Task {
             await unusedScreenController.restoreBeforeQuitting()
             if model.status.isOn { await model.turnOffBeforeQuitting() }
+            TroubleshootingLog.shared.note(.app, "끝남")
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -61,6 +67,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if menuBarItemController != nil { openSettings() }
         return false
+    }
+
+    private static var versionText: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+    }
+
+    private static var isAskedToQuitByAnotherProcess: Bool {
+        let sender = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value
+        return sender.map { $0 != getpid() } ?? false
     }
 
     @objc private func openSettings() { settingsWindowController.show() }

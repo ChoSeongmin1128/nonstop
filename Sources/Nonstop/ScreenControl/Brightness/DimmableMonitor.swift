@@ -13,4 +13,7 @@ protocol DimmableMonitor {
 struct ConnectedBacklights: Sendable {
     var litBuiltInDisplay: @Sendable () -> CGDirectDisplayID? = { BuiltInDisplay.litDisplay }
     var externalMonitors: @Sendable () -> [any DimmableMonitor] = { ExternalMonitor.connectedMonitors() }
+    var hasBlackDisplay: @Sendable () -> Bool = { OnlineDisplays.all().contains { CGDisplayIsAsleep($0) == 0 && OnlineDisplays.maximumGamma(of: $0) == 0 } }
+    var restoreColors: @Sendable () -> Void = { CGDisplayRestoreColorSyncSettings() }
+    var displayLogText: @Sendable () -> String = { OnlineDisplays.logText }
 }
