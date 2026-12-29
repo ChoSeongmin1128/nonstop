@@ -32,6 +32,8 @@ final class DaemonHelperConnection: HelperConnection {
         if !NSWorkspace.shared.open(BackgroundActivitySettingsRow.url) { SMAppService.openSystemSettingsLoginItems() }
     }
 
+    func registerApprovedHelperAgain() throws { try daemon.register() }
+
     func attachApp(settings: NonstopSettings) async throws {
         _ = try await reply(to: .attachApp(settings))
         // 답을 받은 직후 도우미가 끝났으면 다시 연결하게 함

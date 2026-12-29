@@ -18,9 +18,17 @@ final class FakeHelperConnection: HelperConnection {
     var history: [HistoryEntry] = []
     var sentCommands: [NonstopCommand] = []
     var approvalRequestCount = 0
+    var registeringAgainMakesHelperAvailable = false
+    var registeredAgainCount = 0
 
     func requestApproval() throws { approvalRequestCount += 1 }
     func openApprovalSettings() {}
+
+    func registerApprovedHelperAgain() throws {
+        registeredAgainCount += 1
+        if registeringAgainMakesHelperAvailable { canAttachApp = true }
+    }
+
     func loadHistory() async throws -> [HistoryEntry] { history }
     func clearHistory() async throws { history = [] }
 

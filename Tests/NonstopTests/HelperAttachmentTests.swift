@@ -36,6 +36,27 @@ struct HelperAttachmentTests {
         #expect(model.errorMessage == nil)
     }
 
+    @Test func approvedButMissingHelperIsRegisteredAgainWithoutShowingAnError() async throws {
+        helper.canAttachApp = false
+        helper.registeringAgainMakesHelperAvailable = true
+        let model = makeModel()
+        model.keepAttachedToHelper()
+        try await waitUntil { helper.isAppAttached }
+        #expect(helper.isAppAttached)
+        #expect(helper.registeredAgainCount == 1)
+        #expect(model.errorMessage == nil)
+    }
+
+    @Test func helperThatNeverAnswersIsRegisteredAgainOnlyOnce() async throws {
+        helper.canAttachApp = false
+        let model = makeModel()
+        model.keepAttachedToHelper()
+        try await waitUntil { model.errorMessage != nil }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.errorMessage == HelperConnectionError.notConnected.localizedDescription)
+        #expect(helper.registeredAgainCount == 1)
+    }
+
     @Test func losingTheHelperShowsOffAndAttachesAgainWithTheWiFiName() async throws {
         let model = makeModel()
         model.turnOn(for: .indefinite)

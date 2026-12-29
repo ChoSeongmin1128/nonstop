@@ -319,12 +319,14 @@ final class AppModel {
                 return
             } catch {
                 failureCount += 1
-                // 옛 도우미가 새 도우미로 바뀌는 동안의 첫 실패는 알리지 않음
-                if failureCount == 2 {
+                // 첫 실패는 옛 도우미가 새 도우미로 바뀌는 동안일 수 있음.
+                // 앱을 지우고 맥을 다시 켠 뒤 다시 설치하면, macOS는 도우미가 허용됐다고 답하면서도 띄우지 않으므로 다시 등록함
+                if failureCount == 2 { try? helper.registerApprovedHelperAgain() }
+                if failureCount == 3 {
                     shownMessage = error.localizedDescription
                     errorMessage = shownMessage
                 }
-                try? await Task.sleep(for: failureCount == 1 ? firstReattachInterval : reattachInterval)
+                try? await Task.sleep(for: failureCount <= 2 ? firstReattachInterval : reattachInterval)
             }
         }
     }

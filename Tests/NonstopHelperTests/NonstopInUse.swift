@@ -132,6 +132,7 @@ private final class InProcessHelperConnection: HelperConnection {
 
     func requestApproval() {}
     func openApprovalSettings() {}
+    func registerApprovedHelperAgain() throws {}
 
     func attachApp(settings: NonstopSettings) async throws {
         helper.controller.attachApp(sessionID: sessionID, settings: settings) { [weak self] in self?.onStatusChange($0) }

@@ -13,6 +13,7 @@ protocol HelperConnection: AnyObject {
     var onDisconnect: () -> Void { get set }
     func requestApproval() throws
     func openApprovalSettings()
+    func registerApprovedHelperAgain() throws
     func attachApp(settings: NonstopSettings) async throws
     func send(_ command: NonstopCommand) async throws
     func reportConnectedWiFi(networkName: String?) async throws
