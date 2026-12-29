@@ -33,13 +33,16 @@ final class MacScreenControl: ScreenControl {
     // CGSession.h에 없는 키이고, 잠기지 않았으면 값이 없음
     var isScreenLocked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
 
-    var areDisplaysKeptOnByAnotherApp: Bool {
+    var isAnotherAppShowingVideoOrMeeting: Bool { Self.keepDisplaysOnRequestsOfOtherApps().contains(where: \.isForVideoOrMeeting) }
+
+    static func keepDisplaysOnRequestsOfOtherApps() -> [KeepDisplaysOnRequest] {
         var assertionsByProcess: Unmanaged<CFDictionary>?
-        guard IOPMCopyAssertionsByProcess(&assertionsByProcess) == kIOReturnSuccess, let assertions = assertionsByProcess?.takeRetainedValue() as? [Int: [[String: Any]]] else { return false }
-        let otherApps = assertions.filter { $0.key != Int(getpid()) }
-        return otherApps.values.joined().contains { assertion in
-            let type = assertion[kIOPMAssertionTypeKey] as? String, level = assertion[kIOPMAssertionLevelKey] as? Int
-            return level == kIOPMAssertionLevelOn && [kIOPMAssertPreventUserIdleDisplaySleep, kIOPMAssertionTypeNoDisplaySleep].contains(type)
+        guard IOPMCopyAssertionsByProcess(&assertionsByProcess) == kIOReturnSuccess, let assertions = assertionsByProcess?.takeRetainedValue() as? [Int: [[String: Any]]] else { return [] }
+        return assertions.filter { $0.key != Int(getpid()) }.flatMap { pid, assertions in
+            assertions.filter { assertion in
+                let type = assertion[kIOPMAssertionTypeKey] as? String, level = assertion[kIOPMAssertionLevelKey] as? Int
+                return level == kIOPMAssertionLevelOn && [kIOPMAssertPreventUserIdleDisplaySleep, kIOPMAssertionTypeNoDisplaySleep].contains(type)
+            }.map { KeepDisplaysOnRequest(executablePath: ProcessSpeed.executablePath(of: pid_t(pid)), reason: $0[kIOPMAssertionNameKey] as? String ?? "") }
         }
     }
 

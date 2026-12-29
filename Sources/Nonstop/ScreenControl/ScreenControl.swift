@@ -9,8 +9,7 @@ protocol ScreenControl: AnyObject {
     var timeSinceLastInput: TimeInterval { get }
     var areDisplaysAsleep: Bool { get }
     var isScreenLocked: Bool { get }
-    // 영상, 회의처럼 화면을 켜 두라고 요청한 다른 앱이 있음
-    var areDisplaysKeptOnByAnotherApp: Bool { get }
+    var isAnotherAppShowingVideoOrMeeting: Bool { get }
     func startWatchingMouse(onUse: @escaping @MainActor () -> Void)
     func stopWatchingMouse()
     func setDisplaysKeptOn(_ areKeptOn: Bool)

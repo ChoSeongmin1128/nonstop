@@ -74,7 +74,7 @@ private final class FakeScreenControl: ScreenControl {
     var timeSinceLastInput: TimeInterval = 100_000
     var areDisplaysAsleep = false
     var isScreenLocked = false
-    var areDisplaysKeptOnByAnotherApp = false
+    var isAnotherAppShowingVideoOrMeeting = false
     var areDisplaysKeptOn = false
     var useMouse: (@MainActor () -> Void)?
     var actions: [String] = []
@@ -132,12 +132,12 @@ struct UnusedScreenControllerTests {
         #expect(screenControl.actions == ["black", "restore", "black", "restore"])
     }
 
-    @Test func anotherAppKeepingTheDisplayOnCountsAsUse() {
-        screenControl.areDisplaysKeptOnByAnotherApp = true
+    @Test func videoOrMeetingInAnotherAppCountsAsUse() {
+        screenControl.isAnotherAppShowingVideoOrMeeting = true
         pass(minutes: 10)
         pass(minutes: 60)
         #expect(screenControl.actions.isEmpty)
-        screenControl.areDisplaysKeptOnByAnotherApp = false
+        screenControl.isAnotherAppShowingVideoOrMeeting = false
         pass(minutes: 9)
         #expect(screenControl.actions.isEmpty)
         pass(minutes: 1)

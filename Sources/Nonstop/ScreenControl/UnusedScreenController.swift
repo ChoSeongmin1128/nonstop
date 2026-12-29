@@ -96,7 +96,7 @@ final class UnusedScreenController {
     func carryOutPlan() {
         noteInput()
         var newPlan = currentPlan()
-        if newPlan.darkening != nil, plan.darkening == nil, screenControl.areDisplaysKeptOnByAnotherApp {
+        if newPlan.darkening != nil, plan.darkening == nil, screenControl.isAnotherAppShowingVideoOrMeeting {
             noteUse()
             newPlan = currentPlan()
         }
