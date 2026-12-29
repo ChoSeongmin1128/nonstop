@@ -129,3 +129,7 @@ git push origin "$(git commit-tree "$(git hash-object -w -t tree /dev/null)" -m 
 ## 배너
 
 `docs/images/panel-light.png`와 `panel-dark.png`를 바꾸고 `Scripts/render-banner.sh`를 실행하면 `banner-light.png`와 `banner-dark.png`가 다시 만들어짐. 패널 그림은 모서리 밖이 투명한 PNG이고 너비 856픽셀 이상이면 됨.
+
+## DMG 배경
+
+`Resources/DiskImage/background.svg`를 고치고 `Scripts/render-dmg-background.sh`를 실행하면 `background.png`와 `background@2x.png`가 다시 만들어짐. 아이콘 자리는 `Scripts/dmg-settings.py`에 있고 배경의 두 고리에 맞춰 둠. Finder는 배경이 어두워도 아이콘 이름을 검게 쓰므로 밝은 배경만 씀.
