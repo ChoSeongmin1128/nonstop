@@ -4999,6 +4999,151 @@
           }
         }
       }
+    },
+    "Nonstop을 응용 프로그램 폴더로 옮길까요?" : {
+      "comment" : "DMG 안에서 앱을 바로 열었을 때 묻는 창의 제목",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Nonstop to the Applications folder?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nonstopを“アプリケーション”フォルダに移動しますか?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nonstop을 응용 프로그램 폴더로 옮길까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要将 Nonstop 移到“应用程序”文件夹吗?"
+          }
+        }
+      }
+    },
+    "옮긴 뒤 다시 엽니다." : {
+      "comment" : "응용 프로그램 폴더로 옮길지 묻는 창의 설명. 다시 여는 것은 Nonstop임",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nonstop will reopen after it is moved."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動後に開き直します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "옮긴 뒤 다시 엽니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移动后将重新打开。"
+          }
+        }
+      }
+    },
+    "옮기기" : {
+      "comment" : "응용 프로그램 폴더로 옮기는 버튼",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "옮기기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移动"
+          }
+        }
+      }
+    },
+    "옮기지 않기" : {
+      "comment" : "옮기지 않고 그대로 여는 버튼",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't Move"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動しない"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "옮기지 않기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不移动"
+          }
+        }
+      }
+    },
+    "Nonstop을 옮길 수 없습니다." : {
+      "comment" : "응용 프로그램 폴더로 옮기다 실패했을 때 나오는 창의 제목. 설명 칸에는 macOS의 오류 문구가 나옴",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nonstop could not be moved."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nonstopを移動できませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nonstop을 옮길 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移动 Nonstop。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

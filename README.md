@@ -23,7 +23,7 @@ Requires macOS 26 or later.
 brew install --cask choseongmin1128/tap/nonstop
 ```
 
-Or download the DMG from [Releases](https://github.com/ChoSeongmin1128/nonstop/releases/latest) and drag Nonstop to Applications.
+Or download the DMG from [Releases](https://github.com/ChoSeongmin1128/nonstop/releases/latest) and drag Nonstop to Applications. Then open Nonstop. It lives in the menu bar, not in the Dock.
 
 When you first turn Nonstop on, it opens System Settings so you can [allow it in the background](#permissions).
 

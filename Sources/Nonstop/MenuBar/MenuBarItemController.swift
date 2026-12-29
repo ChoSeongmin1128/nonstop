@@ -22,6 +22,9 @@ final class MenuBarItemController: NSObject {
         onSystemSettingsClosed: { [model] in model.closeApprovalGuide() }
     )
 
+    private static let numberOfPlacementChecks = 30
+    private static let pauseBetweenPlacementChecks = Duration.milliseconds(100)
+
     var areDisplaysHidden = false { didSet { iconController?.areDisplaysHidden = areDisplaysHidden } }
 
     init(model: AppModel, openSettings: @escaping () -> Void) {
@@ -53,6 +56,19 @@ final class MenuBarItemController: NSObject {
         if !model.isOffDueToLowBattery { model.turnOn(for: .indefinite) }
         // 바로 켤 수 없으면 이유와 할 일이 패널에 있음
         if model.isOffDueToLowBattery || model.isShowingApprovalGuide { openPanel() }
+    }
+
+    // 아이콘이 메뉴 막대에 놓이기 전에는 패널을 열 자리를 알 수 없음
+    func openPanelOncePlaced() {
+        Task {
+            for _ in 0..<Self.numberOfPlacementChecks where !isPlacedInMenuBar { try? await Task.sleep(for: Self.pauseBetweenPlacementChecks) }
+            if !panelController.isOpen { openPanel() }
+        }
+    }
+
+    private var isPlacedInMenuBar: Bool {
+        guard let window = statusItem.button?.window, let screen = window.screen else { return false }
+        return window.frame.minY >= screen.visibleFrame.maxY
     }
 
     private func openPanel() {

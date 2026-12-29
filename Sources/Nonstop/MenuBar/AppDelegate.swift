@@ -16,6 +16,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var sparkleUpdater = SparkleUpdater(appUpdate: model.appUpdate) { [model] in model.saveStateBeforeRelaunching() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Task {
+            switch await MoveToApplicationsPrompt.moveIfNeeded() {
+            case .openedAnotherApp: NSApp.terminate(nil)
+            case .stayedAfterAsking: start(showsPanel: true)
+            case .didNotAsk: start(showsPanel: CommandLine.arguments.contains(FirstOpening.showsPanelArgument))
+            }
+        }
+    }
+
+    private func start(showsPanel: Bool) {
+        // Sparkle을 시작하기 전에 봐야 처음인지 알 수 있음
+        let isFirstOpening = FirstOpening(defaults: .standard).takeIsFirst()
         NSApp.mainMenu = AppMainMenu.make(openSettingsTarget: self, openSettingsAction: #selector(openSettings))
         menuBarItemController = MenuBarItemController(model: model) { [weak self] in self?.openSettings() }
         onOffShortcutController = OnOffShortcutController(model: model) { [weak self] in self?.menuBarItemController?.toggleWithoutPanel() }
@@ -29,9 +41,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reportConnectedWiFiChanges()
         model.keepAttachedToHelper()
         sparkleUpdater.start()
+        if isFirstOpening || showsPanel { menuBarItemController?.openPanelOncePlaced() }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // 옮긴 앱을 열고 끝나는 중이면 아직 시작한 것이 없음
+        guard menuBarItemController != nil else { return .terminateNow }
         // 입력하던 칸의 값을 저장하게 함
         sender.windows.forEach { $0.makeFirstResponder(nil) }
         appSlowdownController.restoreBeforeQuitting()
@@ -44,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        openSettings()
+        if menuBarItemController != nil { openSettings() }
         return false
     }
 

@@ -23,7 +23,7 @@ macOS 26 이상이 필요합니다.
 brew install --cask choseongmin1128/tap/nonstop
 ```
 
-[릴리스](https://github.com/ChoSeongmin1128/nonstop/releases/latest)에서 DMG를 받아 Nonstop을 응용 프로그램 폴더로 옮겨도 됩니다.
+[릴리스](https://github.com/ChoSeongmin1128/nonstop/releases/latest)에서 DMG를 받아 Nonstop을 응용 프로그램 폴더로 옮겨도 됩니다. 옮긴 뒤 Nonstop을 열면 독이 아니라 메뉴 막대에 나타납니다.
 
 처음 켤 때 시스템 설정이 열리면 [백그라운드 활동을 허용](#권한)해 주세요.
 
