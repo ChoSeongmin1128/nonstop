@@ -4,21 +4,27 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Nonstop</title>
         <item>
-            <title>0.1.0</title>
-            <pubDate>Tue, 29 Dec 2026 10:37:49 +0900</pubDate>
+            <title>0.1.1</title>
+            <pubDate>Tue, 29 Dec 2026 12:03:04 +0900</pubDate>
             <link>https://github.com/ChoSeongmin1128/nonstop</link>
-            <sparkle:version>1</sparkle:version>
-            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+            <sparkle:version>2</sparkle:version>
+            <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[First public release.
+            <description sparkle:format="markdown"><![CDATA[- The panel opens by itself the first time you open Nonstop.
+- Opening Nonstop from the disk image offers to move it to the Applications folder.
+- Opening it from the disk image while Nonstop is running no longer starts a second copy.
+- New disk image design.
 
-첫 공개 버전입니다.
+- Nonstop을 처음 열면 패널이 저절로 열립니다.
+- 디스크 이미지에서 바로 열면 응용 프로그램 폴더로 옮길지 묻습니다.
+- Nonstop이 켜져 있을 때 디스크 이미지의 것을 열어도 두 개가 함께 실행되지 않습니다.
+- 디스크 이미지의 모양을 바꿨습니다.
 ]]></description>
-            <enclosure url="https://github.com/ChoSeongmin1128/nonstop/releases/download/v0.1.0/Nonstop-0.1.0.dmg" length="4026771" type="application/octet-stream" sparkle:edSignature="5+VuwtXRxkqzKckWJzBFyKTr1115+XZ5rBkFEnZAMeU/DbItUWjZ3WEfNj1oWfHQkMy9+QCf9ZwCVw8ueoEfCQ=="></enclosure>
+            <enclosure url="https://github.com/ChoSeongmin1128/nonstop/releases/download/v0.1.1/Nonstop-0.1.1.dmg" length="4363701" type="application/octet-stream" sparkle:edSignature="2NNgUmWklojePhEldxy+210zQUwE94LOJnA1DDGnfiUcj8xqIvsMT9FhNMbE//E7UjbRzKQpLIsPLNtT5RLCDg=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: Ubal44GZypZCYGW2aVR7iUhd1j0MclRYPGB73LxDZb1IZeLB/qfp0RgwX3Nl9XuxZ458e1oOvMG1fWBjtZKiAg==
-length: 1321
+edSignature: BzvuCp6uwvH4PKbNd1OHKADz/OUTLGrZp8bOCyHEldeflXI0WFDBIsPYmtSWMkuZyWYOA8fv9BGtW4NgvgV5Dw==
+length: 1856
 -->
