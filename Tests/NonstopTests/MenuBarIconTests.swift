@@ -20,7 +20,7 @@ struct MenuBarIconTests {
     }
 
     @Test func turningOnAndOffTakesTheTransitionDuration() {
-        let frames = Int((MobiusIcon.onOffTransitionDuration / MenuBarIconMotion.frameDuration).rounded(.up))
+        let frames = Int((MobiusIcon.onOffTransitionDuration / MenuBarIconMotion.frameDuration - 0.001).rounded(.up))
         #expect(!motion(isOn: true, startingFrom: false, frames: frames - 1).isLoopingWhileOn)
         #expect(motion(isOn: true, startingFrom: false, frames: frames).isLoopingWhileOn)
         #expect(!motion(isOn: false, startingFrom: true, frames: frames - 1).isAtRest)
@@ -70,6 +70,19 @@ struct MenuBarIconTests {
         #expect(view.hitTest(CGPoint(x: 20, y: 12)) == nil)
         view.show(nil)
         #expect(iconLayer.contents == nil)
+    }
+
+    @Test func gapDimsTheBandWithoutChangingItsShape() {
+        func opacities(gapPosition: CGFloat?) -> [CGFloat] {
+            let bitmap = MenuBarIconRenderer.bitmap(of: MobiusIcon(onProgress: 1, gapPosition: gapPosition, offStateStyle: .slashed), displayScale: 2)
+            return (0..<bitmap.pixelsWide).flatMap { x in (0..<bitmap.pixelsHigh).map { y in bitmap.colorAt(x: x, y: y)!.alphaComponent } }
+        }
+        let still = opacities(gapPosition: nil)
+        for frame in 0..<MenuBarIconMotion.framesPerGapLoop {
+            let moving = opacities(gapPosition: CGFloat(frame) / CGFloat(MenuBarIconMotion.framesPerGapLoop))
+            #expect(zip(still, moving).allSatisfy { still, moving in moving > still * 0.25 - 0.02 && moving < still + 0.02 }, "\(frame)번째 장")
+            #expect(zip(still, moving).contains { still, moving in still > 0.98 && moving < 0.35 }, "\(frame)번째 장")
+        }
     }
 
     @Test(.savesPicturesOnly) func iconSnapshots() throws {

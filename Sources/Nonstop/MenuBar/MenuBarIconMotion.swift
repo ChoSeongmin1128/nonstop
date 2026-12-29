@@ -3,8 +3,8 @@ import CoreGraphics
 import Foundation
 
 struct MenuBarIconMotion: Equatable {
-    // 한 장마다 틈이 1pt쯤 움직임. 1배 화면의 한 픽셀이라 더 늘려도 달라 보이지 않음
-    static let framesPerGapLoop = 64
+    // 1초에 20장. 한 장마다 틈이 0.6pt쯤 움직임
+    static let framesPerGapLoop = 96
     static let frameDuration = MobiusIcon.gapLoopDuration / Double(framesPerGapLoop)
 
     private(set) var isOn: Bool
