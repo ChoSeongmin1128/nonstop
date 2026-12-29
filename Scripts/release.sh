@@ -145,7 +145,12 @@ check_gatekeeper() {
 
 github() { GH_TOKEN="$github_token" gh "$@"; }
 remote_commit() { git ls-remote "$1" "$2" | head -1 | cut -f1; }
-published_dmg_digest() { github api "repos/$repository/releases/tags/v$1" --jq ".assets[] | select(.name == \"Nonstop-$1.dmg\") | .digest" 2>/dev/null || true; }
+# 릴리스가 없으면 gh가 오류 내용을 표준 출력에 쓰므로 성공했을 때만 넘김
+published_dmg_digest() {
+    local digest
+    digest="$(github api "repos/$repository/releases/tags/v$1" --jq ".assets[] | select(.name == \"Nonstop-$1.dmg\") | .digest" 2>/dev/null)" || return 0
+    echo "$digest"
+}
 published_tag_commit() { remote_commit origin "refs/tags/v$1^{}"; }
 
 print_publish_problems() {

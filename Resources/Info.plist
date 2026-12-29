@@ -15,7 +15,7 @@
 	<key>LSMinimumSystemVersion</key><string>26.0</string>
 	<key>LSUIElement</key><true/>
 	<key>SUFeedURL</key><string>https://choseongmin1128.github.io/nonstop/appcast.xml</string>
-	<key>SUPublicEDKey</key><string>OhOgNKFif3m6aK/x5qKMH3tK+uL6N7n5AnQppFLB500=</string>
+	<key>SUPublicEDKey</key><string>Rs2/hsBDnQ2iBzaw/+vTpbIMeZq0O9g6hmbGxYZvHW4=</string>
 	<key>SUEnableAutomaticChecks</key><true/>
 	<key>SUAutomaticallyUpdate</key><false/>
 	<key>SURequireSignedFeed</key><true/>
