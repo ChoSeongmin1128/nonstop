@@ -3,7 +3,7 @@ import Foundation
 import IOKit
 
 // DDC/CI로 외부 모니터의 밝기와 전원을 읽고 바꿈. 이 명령을 받지 않는 모니터는 읽기가 nil임
-struct ExternalMonitor {
+struct ExternalMonitor: DimmableMonitor {
     enum Feature: UInt8 {
         case brightness = 0x10
         case power = 0xD6

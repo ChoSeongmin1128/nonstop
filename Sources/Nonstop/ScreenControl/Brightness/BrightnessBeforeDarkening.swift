@@ -7,6 +7,14 @@ struct BrightnessBeforeDarkening: Codable, Equatable {
     var turnedOffMonitors: Set<String>?
 
     var isEmpty: Bool { builtInDisplay == nil && externalMonitors.isEmpty }
+
+    // 예전 버전이 저장한 파일에는 껐는지가 없으므로 껐던 것으로 봄
+    func wasTurnedOff(_ monitorID: String) -> Bool { turnedOffMonitors?.contains(monitorID) ?? true }
+
+    mutating func forget(_ monitorID: String) {
+        externalMonitors[monitorID] = nil
+        turnedOffMonitors?.remove(monitorID)
+    }
 }
 
 struct BrightnessFile {
