@@ -42,7 +42,7 @@ struct EndTimeScale {
     private func label(for date: Date, hour: Int) -> String {
         switch hour {
         case 0: return EndTimeText.day(of: date, now: now, calendar: calendar, locale: locale)
-        case 12: return "정오"
+        case 12: return String(localized: "정오")
         default:
             var style = Date.FormatStyle().hour()
             style.calendar = calendar

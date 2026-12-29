@@ -16,6 +16,8 @@ struct NonstopStatusTests {
         #expect(summaryText { $0.keepAwakeReasons = [KeepAwakeReason(.turnedOnByUser, endsAt: december2026(28, 20, 0))] } == "켜짐, 오늘 오후 8:00까지")
         #expect(summaryText { $0.keepAwakeReasons = [KeepAwakeReason(.turnedOnByUser)]; $0.automaticOffReason = .lowBattery } == "꺼짐, 배터리 부족")
         #expect(summaryText { $0.keepAwakeReasons = [KeepAwakeReason(.turnedOnByUser)]; $0.isKeptOnDespiteLowBattery = true } == "켜짐, 배터리 10%까지")
+        #expect(summaryText { $0.keepAwakeReasons = [KeepAwakeReason(.turnedOnByUser, endsAt: december2026(28, 20, 0))]; $0.isKeptOnDespiteLowBattery = true } == "켜짐, 오늘 오후 8:00 또는 배터리 10%까지")
+        #expect(summaryText { $0.keepAwakeReasons = [KeepAwakeReason(.requestedByAgent(name: "Claude", note: "야간 빌드"), endsAt: december2026(28, 20, 0))] } == "켜짐, 오늘 오후 8:00까지, Claude")
     }
 
     @Test func theLatestEndLeads() {

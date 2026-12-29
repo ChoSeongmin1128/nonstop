@@ -22,8 +22,8 @@ struct HistoryDay: Identifiable {
 
     private static func title(for startOfDay: Date, now: Date, calendar: Calendar, locale: Locale) -> String {
         switch calendar.dateComponents([.day], from: startOfDay, to: calendar.startOfDay(for: now)).day {
-        case 0: return "오늘"
-        case 1: return "어제"
+        case 0: return String(localized: "오늘")
+        case 1: return String(localized: "어제")
         default:
             var style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).month(.wide).day().weekday(.wide)
             if !calendar.isDate(startOfDay, equalTo: now, toGranularity: .year) { style = style.year() }

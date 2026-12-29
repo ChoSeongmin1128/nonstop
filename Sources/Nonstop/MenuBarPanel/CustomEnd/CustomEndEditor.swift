@@ -16,23 +16,28 @@ struct CustomEndEditor: View {
             let step = { (direction: Int) in finish(scale.endDate(steppingFrom: endDate(now), by: direction)) }
             VStack(spacing: 4) {
                 HStack(spacing: 5) {
-                    dayText(EndTimeText.day(of: shownEndDate, now: now))
-                    TypedEndField(
-                        title: "종료 시간", shownText: EndTimeText.timeOfDay(shownEndDate), minimumWidth: 64,
-                        readEndDate: { EndTimeText.nextDate(typed: $0, after: now) },
-                        onType: { unfinishedEndDate = $0 }, onFinish: finish, onStep: step
-                    )
-                    Text("까지").fixedSize()
+                    ForEach(CustomEndSentencePart.allInOrder, id: \.self) { part in
+                        switch part {
+                        case .day: dayText(EndTimeText.dayInSentence(of: shownEndDate, now: now))
+                        case .timeField:
+                            TypedEndField(
+                                title: String(localized: "종료 시간"), shownText: EndTimeText.timeOfDay(shownEndDate), minimumWidth: 64,
+                                readEndDate: { EndTimeText.nextDate(typed: $0, after: now) },
+                                onType: { unfinishedEndDate = $0 }, onFinish: finish, onStep: step
+                            )
+                        case .words(let words): Text(words).fixedSize()
+                        }
+                    }
                     Spacer(minLength: 0)
                     TypedEndField(
-                        title: "지속 시간", shownText: lengthText, minimumWidth: 64,
+                        title: String(localized: "지속 시간"), shownText: lengthText, minimumWidth: 64,
                         readEndDate: { DurationText.minutes(typed: $0).map { now + TimeInterval($0 * 60) } },
                         onType: { unfinishedEndDate = $0 }, onFinish: finish, onStep: step
                     )
                 }
                 EndTimeSlider(
                     scale: scale, endDate: shownEndDate,
-                    spokenValue: "\(EndTimeText.dayAndTime(shownEndDate, now: now)), \(lengthText)",
+                    spokenValue: String(localized: "\(EndTimeText.dayAndTime(shownEndDate, now: now))까지, \(lengthText)"),
                     onDrag: { unfinishedEndDate = $0 }, onFinish: finish
                 )
             }

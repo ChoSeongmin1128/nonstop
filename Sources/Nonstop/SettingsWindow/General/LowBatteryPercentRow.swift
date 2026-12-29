@@ -2,7 +2,7 @@ import NonstopCore
 import SwiftUI
 
 struct LowBatteryPercentRow: View {
-    private static let title = "배터리 잔량"
+    private static let title = String(localized: "배터리 잔량")
     private static let sliderRange = Double(LowBatteryCutoff.allowedPercents.lowerBound)...Double(LowBatteryCutoff.allowedPercents.upperBound)
 
     let savedPercent: Int
@@ -21,7 +21,7 @@ struct LowBatteryPercentRow: View {
                 slider
                 HStack(spacing: 3) {
                     percentField
-                    Text("%").accessibilityHidden(true)
+                    Text(verbatim: "%").accessibilityHidden(true)
                 }
             }
         }
@@ -36,7 +36,7 @@ struct LowBatteryPercentRow: View {
         }
         .labelsHidden()
         .frame(width: 170)
-        .accessibilityValue("\(draft.percent)%")
+        .accessibilityValue(draft.percent.formatted(.percent))
     }
 
     private var percentField: some View {

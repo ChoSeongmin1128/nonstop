@@ -17,8 +17,8 @@ public enum KeepAwakeDuration: Codable, Hashable, Sendable {
 
     public func title(calendar: Calendar = .current, locale: Locale = .current) -> String {
         switch self {
-        case .indefinite: "무기한"
-        case .minutes(let minutes): DurationText.hoursAndMinutes(minutes)
+        case .indefinite: String(localized: "무기한")
+        case .minutes(let minutes): DurationText.hoursAndMinutes(minutes, locale: locale)
         case .untilClockTime(let time): time.displayText(calendar: calendar, locale: locale)
         case .untilDate(let date): EndTimeText.timeOfDay(date, calendar: calendar, locale: locale)
         }

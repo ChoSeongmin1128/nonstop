@@ -37,6 +37,11 @@ struct CustomEndTests {
         #expect(scale(28, 18, 0).fraction(of: december2026(30, 10, 34)) == 1)
     }
 
+    @Test func sentencePartsFollowTheWordOrder() {
+        #expect(CustomEndSentencePart.allInOrder == [.day, .timeField, .words("까지")])
+        #expect(CustomEndSentencePart.parts(of: "Until \u{2} \u{1}") == [.words("Until"), .timeField, .day])
+    }
+
     @Test func choosingACustomEndKeepsTheCurrentEnd() async {
         let helper = FakeHelperConnection()
         let model = makeModelWithTemporarySettings(helper: helper)
@@ -51,10 +56,10 @@ struct CustomEndTests {
     }
 
     @Test func passedCustomEndIsReplacedByTheLatestLength() {
-        let model = makeModelWithTemporarySettings()
         let now = december2026(28, 18, 0)
+        let model = makeModelWithTemporarySettings(now: { now })
         #expect(model.customEndDate(at: now) == december2026(28, 20, 0))
-        model.changeCustomEnd(to: december2026(28, 21, 34), now: now)
+        model.changeCustomEnd(to: december2026(28, 21, 34))
         #expect(model.customEndDate(at: now) == december2026(28, 21, 34))
         #expect(model.customEndDate(at: december2026(29, 9, 0)) == december2026(29, 12, 34))
     }
@@ -74,6 +79,9 @@ struct CustomEndTests {
         let window: NSWindow
 
         @MainActor init(length: TimeInterval) {
+            // 시험하는 동안 분이 바뀌면 남은 길이가 1분 줄어 보임
+            let secondsLeftInMinute = 60 - Date.now.timeIntervalSince(Date.now.startOfMinute)
+            if secondsLeftInMinute < 5 { Thread.sleep(forTimeInterval: secondsLeftInMinute + 0.1) }
             endDate = Date.now.startOfMinute + length
             window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 284, height: 90), styleMask: [.titled], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
@@ -103,7 +111,7 @@ struct CustomEndTests {
 
     @Test func typingALengthMovesTheEndTimeAndFinishesOnReturn() throws {
         let editor = EditorFixture(length: 3 * 3600)
-        #expect(editor.fields.map(\.stringValue).last == "3시간")
+        #expect(editor.fields.map(\.stringValue).last == DurationText.hoursAndMinutes(180))
         try type("1시간 34분", into: 1, of: editor)
         #expect(editor.finishedEndDates.isEmpty)
         #expect(editor.fields[0].stringValue == EndTimeText.timeOfDay(Date.now.startOfMinute + 94 * 60))
@@ -118,9 +126,9 @@ struct CustomEndTests {
         let editor = EditorFixture(length: 3 * 3600)
         try type("가나", into: 1, of: editor)
         editor.window.makeFirstResponder(nil)
-        waitUntil { editor.fields[1].stringValue == "3시간" }
+        waitUntil { editor.fields[1].stringValue == DurationText.hoursAndMinutes(180) }
         #expect(editor.finishedEndDates.isEmpty)
-        #expect(editor.fields[1].stringValue == "3시간")
+        #expect(editor.fields[1].stringValue == DurationText.hoursAndMinutes(180))
     }
 
     @Test(arguments: [180, 1439, 2434, 59999])
@@ -134,7 +142,7 @@ struct CustomEndTests {
         #expect(rightEdges.allSatisfy { $0 <= 284 })
     }
 
-    @Test func customEndSnapshots() throws {
+    @Test(.savesPicturesOnly) func customEndSnapshots() throws {
         let lengths: [(String, Int)] = [("3-hours", 180), ("with-minutes", 214), ("almost-24-hours", 1439), ("over-24-hours", 2434)]
         for (name, minutes) in lengths {
             let endDate = Date.now.startOfMinute + TimeInterval(minutes * 60)

@@ -4,6 +4,7 @@ import Foundation
 struct BrightnessBeforeDarkening: Codable, Equatable {
     var builtInDisplay: Float?
     var externalMonitors: [String: Int] = [:]
+    var turnedOffMonitors: Set<String>?
 
     var isEmpty: Bool { builtInDisplay == nil && externalMonitors.isEmpty }
 }
@@ -17,12 +18,19 @@ struct BrightnessFile {
         (try? JSONDecoder().decode(BrightnessBeforeDarkening.self, from: Data(contentsOf: url))) ?? BrightnessBeforeDarkening()
     }
 
-    func save(_ brightness: BrightnessBeforeDarkening) {
+    // 돌려주는 값은 저장했는지임. 저장하지 못한 밝기를 낮추면 되돌릴 수 없음
+    @discardableResult
+    func save(_ brightness: BrightnessBeforeDarkening) -> Bool {
         guard !brightness.isEmpty else {
             try? FileManager.default.removeItem(at: url)
-            return
+            return true
         }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(brightness).write(to: url, options: .atomic)
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(brightness).write(to: url, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 }

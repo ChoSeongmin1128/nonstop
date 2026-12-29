@@ -42,6 +42,17 @@ struct AppModelTests {
         #expect(helper.sentCommands.filter { if case .turnOn = $0 { true } else { false } }.count == 1)
     }
 
+    @Test func turningOffAnAppNeverSlowedByDefaultIsRemembered() {
+        let model = makeModelWithTemporarySettings()
+        let neverSlows = model.neverSlowsBinding(AppBundle(identifier: "com.carriez.rustdesk", name: "RustDesk", path: "/Applications/RustDesk.app"))
+        #expect(neverSlows.wrappedValue)
+        neverSlows.wrappedValue = false
+        #expect(!neverSlows.wrappedValue)
+        #expect(model.settings.neverSlowsAppChosenByUser == ["com.carriez.rustdesk": false])
+        neverSlows.wrappedValue = true
+        #expect(neverSlows.wrappedValue)
+    }
+
     @Test func removingTheSelectedDurationFromThePanelSelectsIndefinite() {
         let model = makeModelWithTemporarySettings()
         model.selectedDuration = .minutes(120)
@@ -55,18 +66,18 @@ struct AppModelTests {
     }
 
     @Test func unreadableSettingsAreNotOverwritten() throws {
-        let url = FileManager.default.temporaryDirectory.appending(path: "NonstopTests/\(UUID().uuidString)/settings.json")
+        let url = makeTemporaryTestFolder().appending(path: "settings.json")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("{".utf8).write(to: url)
         let model = AppModel(settingsFileStore: SettingsFileStore(url: url), helper: FakeHelperConnection())
         #expect(model.errorMessage != nil)
         model.changeSettings { $0.animatesMenuBarIcon = false }
-        #expect(try Data(contentsOf: url) == Data("{".utf8))
+        #expect(try Data(contentsOf: url.deletingLastPathComponent().appending(path: "settings-unreadable.json")) == Data("{".utf8))
         model.resetSettings()
         #expect(try SettingsFileStore(url: url).load() == NonstopSettings())
     }
 
-    @Test func screenModeTilesSnapshot() throws {
+    @Test(.savesPicturesOnly) func screenModeTilesSnapshot() throws {
         try saveSnapshot("screen-mode-tiles", HStack { ForEach(ScreenMode.allCases) { mode in ScreenModeTile(mode: mode, isSelected: mode == .darkenWhenUnused, isActive: true) {} } }.padding().frame(width: 400))
     }
 }

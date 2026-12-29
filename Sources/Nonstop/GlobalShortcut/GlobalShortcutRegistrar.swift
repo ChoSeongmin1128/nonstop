@@ -5,7 +5,7 @@ import Foundation
 struct GlobalShortcutRegistrationError: LocalizedError {
     let status: OSStatus
 
-    var errorDescription: String? { "키보드 단축키를 사용할 수 없습니다. (\(status))" }
+    var errorDescription: String? { String(localized: "키보드 단축키를 사용할 수 없습니다. (\(String(status)))") }
 }
 
 @MainActor

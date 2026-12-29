@@ -12,6 +12,8 @@ final class FakeHelperConnection: HelperConnection {
     var repliesToCommands = true
     var attachedSettings: [NonstopSettings] = []
     var reportedNetworkNames: [String?] = []
+    var reportedExternalDisplays: [Bool] = []
+    var reportedSlowedProcesses: [SlowedProcesses?] = []
     var status = NonstopStatus()
     var history: [HistoryEntry] = []
     var sentCommands: [NonstopCommand] = []
@@ -37,6 +39,10 @@ final class FakeHelperConnection: HelperConnection {
 
     func reportConnectedWiFi(networkName: String?) async throws { reportedNetworkNames.append(networkName) }
 
+    func reportExternalDisplay(isConnected: Bool) async throws { reportedExternalDisplays.append(isConnected) }
+
+    func reportSlowedProcesses(_ slowedProcesses: SlowedProcesses?) async throws { reportedSlowedProcesses.append(slowedProcesses) }
+
     func send(_ command: NonstopCommand) async throws {
         sentCommands.append(command)
         if !repliesToCommands { try await Task.sleep(for: .seconds(600)) }
@@ -56,7 +62,15 @@ final class FakeHelperConnection: HelperConnection {
 }
 
 @MainActor
-func makeModelWithTemporarySettings(helper: FakeHelperConnection = FakeHelperConnection()) -> AppModel {
-    let settingsURL = FileManager.default.temporaryDirectory.appending(path: "NonstopTests/\(UUID().uuidString)/settings.json")
-    return AppModel(settingsFileStore: SettingsFileStore(url: settingsURL), helper: helper)
+func makeModelWithTemporarySettings(helper: FakeHelperConnection = FakeHelperConnection(), now: @escaping () -> Date = { .now }) -> AppModel {
+    AppModel(settingsFileStore: SettingsFileStore(url: makeTemporaryTestFolder().appending(path: "settings.json")), helper: helper, now: now)
 }
+
+// 앞서 돌린 시험이 남긴 폴더는 처음 부를 때 지움
+private let testFolder: URL = {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "NonstopTests")
+    try? FileManager.default.removeItem(at: folder)
+    return folder
+}()
+
+func makeTemporaryTestFolder() -> URL { testFolder.appending(path: UUID().uuidString) }

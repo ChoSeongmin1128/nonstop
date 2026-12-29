@@ -13,7 +13,7 @@ public struct PmsetSleepControl: SystemSleepControl {
 
     public var isSleepDisabled: Bool? { RootPowerDomain.boolProperty("SleepDisabled") }
 
-    public func setSleepDisabled(_ isDisabled: Bool) {
+    public func setSleepDisabled(_ isDisabled: Bool) -> Bool {
         let deadline = DispatchTime.now() + Self.longestWaitForNewValue
         let pmset = Process()
         pmset.executableURL = Self.pmsetURL
@@ -24,14 +24,20 @@ public struct PmsetSleepControl: SystemSleepControl {
         do {
             try pmset.run()
         } catch {
-            return Self.logger.error("pmset을 실행하지 못함: \(error)")
+            Self.logger.error("pmset을 실행하지 못함: \(error)")
+            return false
         }
         guard pmsetExit.wait(timeout: deadline) == .success else {
             pmset.terminate()
-            return Self.logger.error("pmset이 끝나지 않음")
+            Self.logger.error("pmset이 끝나지 않음")
+            return false
         }
-        guard pmset.terminationStatus == 0 else { return Self.logger.error("pmset 종료 코드 \(pmset.terminationStatus)") }
+        guard pmset.terminationStatus == 0 else {
+            Self.logger.error("pmset 종료 코드 \(pmset.terminationStatus)")
+            return false
+        }
         waitUntilSleepDisabled(is: isDisabled, deadline: deadline)
+        return isSleepDisabled == isDisabled
     }
 
     public func requestSleep() {

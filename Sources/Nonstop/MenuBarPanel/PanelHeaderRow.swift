@@ -9,12 +9,12 @@ struct PanelHeaderRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Nonstop").font(.title3).fontWeight(.semibold)
+                Text(verbatim: "Nonstop").font(.title3).fontWeight(.semibold)
                 Text(statusText).font(.subheadline).foregroundStyle(Color.readableSecondaryText)
             }
             .accessibilityElement(children: .combine)
             Spacer()
-            Toggle("Nonstop", isOn: Binding { isOn } set: { $0 ? turnOn() : turnOff() })
+            Toggle(isOn: Binding { isOn } set: { $0 ? turnOn() : turnOff() }) { Text(verbatim: "Nonstop") }
                 .toggleStyle(.switch)
                 .tint(.accentGreen)
                 .labelsHidden()

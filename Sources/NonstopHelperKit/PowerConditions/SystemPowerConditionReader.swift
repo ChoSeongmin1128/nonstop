@@ -12,7 +12,6 @@ public struct SystemPowerConditionReader: PowerConditionReader {
             conditions.batteryPercent = Self.internalBatteryPercent(in: powerSources)
         }
         conditions.isLidClosed = RootPowerDomain.boolProperty("AppleClamshellState")
-        conditions.closedLidCausesSleep = RootPowerDomain.boolProperty("AppleClamshellCausesSleep")
         conditions.thermalPressureLevel = Self.thermalPressureLevel()
         conditions.isLowPowerModeOn = ProcessInfo.processInfo.isLowPowerModeEnabled
         return conditions

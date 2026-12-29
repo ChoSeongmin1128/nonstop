@@ -14,6 +14,20 @@ enum BuiltInDisplay {
 }
 
 enum OnlineDisplays {
+    // 모니터 없이 덮으면 macOS가 자리만 채우는 화면을 하나 만들고, 제조사와 모델에 이 글자를 적음(27.3.1에서 확인)
+    static let placeholderVendorNumber = fourCharacterCode("unkn")
+    static let placeholderModelNumber = fourCharacterCode("virt")
+
+    static var hasExternalDisplay: Bool {
+        all().contains { isExternal(isBuiltIn: CGDisplayIsBuiltin($0) != 0, vendorNumber: CGDisplayVendorNumber($0), modelNumber: CGDisplayModelNumber($0)) }
+    }
+
+    static func isExternal(isBuiltIn: Bool, vendorNumber: UInt32, modelNumber: UInt32) -> Bool {
+        !isBuiltIn && !(vendorNumber == placeholderVendorNumber && modelNumber == placeholderModelNumber)
+    }
+
+    private static func fourCharacterCode(_ text: String) -> UInt32 { text.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
+
     static func all() -> [CGDirectDisplayID] {
         var count: UInt32 = 0
         CGGetOnlineDisplayList(0, nil, &count)

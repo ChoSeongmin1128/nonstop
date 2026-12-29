@@ -7,7 +7,6 @@ final class FakePowerConditionReader: PowerConditionReader {
     init() {
         conditions.batteryPercent = 80
         conditions.isLidClosed = false
-        conditions.closedLidCausesSleep = true
         conditions.thermalPressureLevel = 0
     }
 

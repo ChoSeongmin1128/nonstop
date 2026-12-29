@@ -7,8 +7,8 @@ public struct UnusedScreenSettings: Codable, Hashable, Sendable {
 
         public var title: String {
             switch self {
-            case .black: "검게"
-            case .monitorOff: "끔"
+            case .black: String(localized: "검은 화면")
+            case .monitorOff: String(localized: "모니터 끄기")
             }
         }
     }

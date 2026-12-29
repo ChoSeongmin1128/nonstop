@@ -9,7 +9,7 @@ struct LowBatteryExtensionRow: View {
         HStack {
             if let batteryPercent { Text("배터리 \(batteryPercent)%") }
             Spacer()
-            ProminentGreenButton(title: "\(extendedPercent)%까지 켜기", action: keepOnDespiteLowBattery)
+            ProminentGreenButton(title: String(localized: "\(extendedPercent)%까지 켜기"), action: keepOnDespiteLowBattery)
         }
         .padding(EdgeInsets(top: 0, leading: LayoutMetrics.inset, bottom: 11, trailing: LayoutMetrics.inset))
     }

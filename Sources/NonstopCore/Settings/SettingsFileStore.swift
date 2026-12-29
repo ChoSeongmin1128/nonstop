@@ -10,6 +10,13 @@ public struct SettingsFileStore: Sendable {
         return try JSONDecoder().decode(NonstopSettings.self, from: Data(contentsOf: url))
     }
 
+    // 읽지 못한 설정도 잃지 않도록 옆에 남기고, 새 설정은 원래 자리에 저장함
+    public func setAsideUnreadableFile() {
+        let unreadableFileURL = url.deletingLastPathComponent().appending(path: "settings-unreadable.json")
+        try? FileManager.default.removeItem(at: unreadableFileURL)
+        try? FileManager.default.moveItem(at: url, to: unreadableFileURL)
+    }
+
     public func save(_ settings: NonstopSettings) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()

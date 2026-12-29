@@ -5,7 +5,7 @@ import SwiftUI
 final class ApprovalGuideWindowController {
     private static let approvalCheckInterval = Duration.seconds(1)
 
-    private let cardPanel = FloatingMaterialPanel(title: "백그라운드 활동 허용", level: .floating)
+    private let cardPanel = FloatingMaterialPanel(title: String(localized: "백그라운드 활동 허용"), level: .floating)
     private let rowHighlightPanel = ClickThroughPanel(level: .floating)
     private let rowPointing = ApprovalGuideRowPointing()
     private let checkApproval: () -> Bool

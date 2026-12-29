@@ -28,13 +28,13 @@ struct MenuBarIconTests {
     }
 
     @Test func frameTimerRunsOnlyWhileTheIconMovesAndDisplayIsAwake() {
-        let animator = MenuBarIconAnimator { _ in }
+        let animator = MenuBarIconAnimator { _, _ in }
         #expect(!animator.isFrameTimerRunning)
         animator.show(.init(isOn: true))
         #expect(animator.isFrameTimerRunning)
-        animator.isDisplayAsleep = true
+        animator.isIconHidden = true
         #expect(!animator.isFrameTimerRunning)
-        animator.isDisplayAsleep = false
+        animator.isIconHidden = false
         #expect(animator.isFrameTimerRunning)
         for _ in 0..<20 { animator.showNextFrame() }
         animator.show(.init(isOn: false))
@@ -47,7 +47,7 @@ struct MenuBarIconTests {
 
     @Test func gapLoopImagesAreReused() {
         var images: [NSImage] = []
-        let animator = MenuBarIconAnimator { images.append($0) }
+        let animator = MenuBarIconAnimator { image, _ in images.append(image) }
         animator.show(.init(isOn: true, isAnimated: false))
         animator.show(.init(isOn: true))
         let framesPerLoop = MenuBarIconMotion.framesPerGapLoop
@@ -57,7 +57,22 @@ struct MenuBarIconTests {
         animator.show(.init(isOn: false, isAnimated: false))
     }
 
-    @Test func iconSnapshots() throws {
+    @Test(arguments: [(NSAppearance.Name.darkAqua, 255), (.aqua, 0)])
+    func movingIconFollowsTheMenuBarColorAndLeavesClicksToTheButton(appearance: NSAppearance.Name, brightness: Int) throws {
+        let view = MenuBarMovingIconView(frame: CGRect(origin: .zero, size: CGSize(width: 40, height: 24)))
+        view.appearance = NSAppearance(named: appearance)
+        view.show(MenuBarIconRenderer.templateImage(of: MobiusIcon(onProgress: 1, gapPosition: 0.3, offStateStyle: .slashed)))
+        let iconLayer = try #require(view.layer?.sublayers?.first)
+        let bitmap = NSBitmapImageRep(cgImage: iconLayer.contents as! CGImage)
+        let opaquePixels = (0..<bitmap.pixelsWide).flatMap { x in (0..<bitmap.pixelsHigh).compactMap { y in bitmap.colorAt(x: x, y: y) } }.filter { $0.alphaComponent > 0.8 }
+        #expect(!opaquePixels.isEmpty)
+        #expect(opaquePixels.allSatisfy { Int(($0.redComponent * 255).rounded()) == brightness })
+        #expect(view.hitTest(CGPoint(x: 20, y: 12)) == nil)
+        view.show(nil)
+        #expect(iconLayer.contents == nil)
+    }
+
+    @Test(.savesPicturesOnly) func iconSnapshots() throws {
         guard let folder = ProcessInfo.processInfo.environment["NONSTOP_SHOTS"] else { return }
         let onIcons = [0.1, 0.3, 0.5, 0.75].map { ("on-\(Int($0 * 100))", MobiusIcon(onProgress: 1, gapPosition: $0, offStateStyle: .slashed)) }
         let icons = onIcons + [

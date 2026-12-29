@@ -45,7 +45,15 @@ struct ApprovalGuideTests {
         #expect(SystemSettingsWindowLocator.largestWindow(ofProcess: 8, in: windows, primaryScreenHeight: 1200) == nil)
     }
 
+    private let measuredVersion = OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 1)
     private let settingsWindow = SystemSettingsWindow(number: 5, frame: CGRect(x: 100, y: 80, width: 740, height: 837))
+
+    @Test func rowIsPointedAtOnlyOnVersionsWhereItsPositionWasMeasured() {
+        #expect(ApprovalGuideRowPointing(timeToReachRow: .zero, version: measuredVersion).canPointAtRow)
+        for (major, minor) in [(27, 0), (27, 2), (27, 4), (28, 0)] {
+            #expect(!ApprovalGuideRowPointing(timeToReachRow: .zero, version: OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0)).canPointAtRow)
+        }
+    }
 
     @Test func settingsAddressNamesTheNonstopRow() {
         #expect(BackgroundActivitySettingsRow.url.absoluteString == "x-apple.systempreferences:com.apple.LoginItems-Settings.extension?BackgroundItems?identifier=2.com.seongmin.Nonstop")
@@ -61,7 +69,7 @@ struct ApprovalGuideTests {
 
     @Test func rowIsNotPointedAtOnceTheListMayHaveMoved() {
         func pointingAfterMouseUse(isScroll: Bool, x: CGFloat, distanceFromTop: CGFloat, inWindow windowNumber: Int = 5) -> Bool {
-            let rowPointing = ApprovalGuideRowPointing(timeToReachRow: .zero)
+            let rowPointing = ApprovalGuideRowPointing(timeToReachRow: .zero, version: measuredVersion)
             rowPointing.settingsWindow = settingsWindow
             rowPointing.mouseWasUsed(isScroll: isScroll, at: CGPoint(x: settingsWindow.frame.minX + x, y: settingsWindow.frame.maxY - distanceFromTop), inWindow: windowNumber)
             return rowPointing.canPointAtRow
@@ -76,11 +84,11 @@ struct ApprovalGuideTests {
     }
 
     @Test func rowIsNotPointedAtUntilSystemSettingsReachesTheRow() {
-        #expect(!ApprovalGuideRowPointing(timeToReachRow: .seconds(60)).canPointAtRow)
+        #expect(!ApprovalGuideRowPointing(timeToReachRow: .seconds(60), version: measuredVersion).canPointAtRow)
     }
 
     // NONSTOP_SETTINGS_PICTURE에 시스템 설정 창 그림을 주면 그 위에 안내를 겹쳐 그림
-    @Test func guideSnapshots() throws {
+    @Test(.savesPicturesOnly) func guideSnapshots() throws {
         let windowFrame = CGRect(x: 20, y: 80, width: 740, height: 837)
         let settingsPicture = ProcessInfo.processInfo.environment["NONSTOP_SETTINGS_PICTURE"].flatMap(NSImage.init(contentsOfFile:))
         for (name, canPointAtRow) in [("pointing", true), ("after-scrolling", false)] {

@@ -8,7 +8,7 @@ struct DurationAfterWakeRow: View {
         var title: String {
             switch self {
             case .indefinite: KeepAwakeDuration.indefinite.title()
-            case .length: "직접 설정"
+            case .length: String(localized: "직접 설정")
             }
         }
     }
@@ -38,8 +38,9 @@ struct DurationAfterWakeRow: View {
     }
 
     private func lengthField(minutes: Int) -> some View {
-        CommitOnFinishTextField(title: "지속 시간", savedText: DurationText.hoursAndMinutes(minutes), alignment: .center) { typedText in
-            if let typedMinutes = DurationText.minutes(typed: typedText) { duration = .minutes(typedMinutes) }
+        CommitOnFinishTextField(title: String(localized: "지속 시간"), savedText: DurationText.hoursAndMinutes(minutes), alignment: .center) { typedText in
+            // 입력하던 중 무기한을 고르면 칸이 사라지면서 불리므로, 고른 값을 덮어쓰지 않음
+            if case .minutes = duration, let typedMinutes = DurationText.minutes(typed: typedText) { duration = .minutes(typedMinutes) }
         }
         .frame(width: 110)
     }

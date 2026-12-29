@@ -9,8 +9,8 @@ struct HelperClient {
 
         var errorDescription: String? {
             switch self {
-            case .helperUnavailable: "백그라운드 도우미에 연결할 수 없습니다. Nonstop을 열고 켜 보십시오."
-            case .unexpectedReply: "도우미의 답을 읽을 수 없습니다."
+            case .helperUnavailable: String(localized: "백그라운드 도우미에 연결할 수 없습니다. Nonstop을 열고 켜 보십시오.")
+            case .unexpectedReply: String(localized: "도우미의 답을 읽을 수 없습니다.")
             }
         }
     }
@@ -18,7 +18,7 @@ struct HelperClient {
     func status(after action: CommandLineRequest.Action) throws -> NonstopStatus {
         let request: HelperRequest = switch action {
         case .showHelp, .readStatus: .readStatus
-        case .turnOn(let request): .command(.turnOnForAgent(request))
+        case .turnOn(let request): .command(.turnOnForAgent(request.withCallingProcesses(of: getpid(), in: .current())))
         case .turnOff(let agentName): .command(.turnOffForAgent(name: agentName))
         case .turnScreenOn(let request): .command(.turnScreenOnForAgent(request))
         case .endScreenRequest(let agentName): .command(.endScreenRequestOfAgent(name: agentName))
@@ -39,5 +39,13 @@ struct HelperClient {
         case .failed(let failure): throw failure
         case .history: throw ConnectionError.unexpectedReply
         }
+    }
+}
+
+extension AgentKeepAwakeRequest {
+    func withCallingProcesses(of pid: pid_t, in processTree: ProcessTree) -> AgentKeepAwakeRequest {
+        var request = self
+        request.callingProcesses = processTree.ancestors(of: pid).map(\.identity)
+        return request
     }
 }

@@ -13,6 +13,7 @@ let controller = KeepAwakeController(
     powerConditionReader: SystemPowerConditionReader(),
     sleepControl: PmsetSleepControl(),
     wakeControl: IOKitWakeControl(),
+    slowedProcessControl: MacSlowedProcessControl(),
     markFile: TurnedOnByNonstopMarkFile(url: folder.appending(path: "turned-on-by-nonstop")),
     historyFile: HistoryFile(url: folder.appending(path: "history.json")),
     isHelperReplaced: { helperExecutable.isReplaced },

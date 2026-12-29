@@ -9,7 +9,7 @@ struct DurationSelector: View {
         var title: String {
             switch self {
             case .preset(let duration): duration.title()
-            case .customEnd: "직접 설정"
+            case .customEnd: String(localized: "직접 설정")
             }
         }
     }
@@ -34,8 +34,8 @@ struct DurationSelector: View {
     private var segmentRows: some View {
         VStack(spacing: 6) {
             ForEach(segmentsByRow, id: \.self) { segments in
-                Picker("지속 시간", selection: Binding { selectedSegment } set: { select($0) }) {
-                    ForEach(segments, id: \.self) { segmentLabel($0).tag($0) }
+                Picker("지속 시간", selection: Binding { selectedSegment } set: { $0.map(select) }) {
+                    ForEach(segments, id: \.self) { segmentLabel($0).tag(Optional($0)) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -58,7 +58,7 @@ struct DurationSelector: View {
         return (0..<rowCount).map { row in Array(segments[segments.count * row / rowCount..<segments.count * (row + 1) / rowCount]) }
     }
 
-    private var selectedSegment: Segment { model.isCustomEndSelected ? .customEnd : .preset(model.selectedDuration) }
+    private var selectedSegment: Segment? { model.isCustomEndSelected ? .customEnd : model.shownDuration.map(Segment.preset) }
 
     private func select(_ segment: Segment) {
         switch segment {

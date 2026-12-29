@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Nonstop banner</title>
+<!-- Scripts/render-banner.sh가 ?theme=light 또는 dark로 열어 PNG로 저장함. 패널은 panel-light.png, panel-dark.png를 바꾸면 됨 -->
+<style>
+  :root { --background: linear-gradient(115deg, #f3f8f5 0%, #dcebe3 100%); --edge: #2a73511f; --title: #14231c; --accent: #2a7351; --glow: #2a735152; --panel-shadow: #14402c3d; --lid: #d9dee1, #aeb5ba; --base: #bfc5c9, #8a9298; --seam: #6d757a; }
+  [data-theme="dark"] { --background: linear-gradient(115deg, #0e1512 0%, #1d382e 100%); --edge: #78b89b2e; --title: #f2f6f4; --accent: #78b89b; --glow: #78b89b70; --panel-shadow: #0000008c; --lid: #b9c0c4, #868e93; --base: #979fa4, #565d61; --seam: #2b3033; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1280px; height: 520px; font-family: system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .banner { position: relative; display: grid; grid-template-columns: 1fr 428px; align-items: center; gap: 72px; height: 100%; padding: 0 84px 0 88px; border-radius: 28px; background: var(--background); box-shadow: inset 0 0 0 1.5px var(--edge); overflow: hidden; }
+  .name { color: var(--accent); font-size: 32px; font-weight: 650; letter-spacing: -.01em; }
+  h1 { margin-top: 10px; color: var(--title); font-size: 66px; line-height: 1.08; font-weight: 700; letter-spacing: -.028em; }
+  .mac { position: relative; width: 400px; height: 148px; margin-top: 30px; }
+  .band { position: absolute; left: 50%; top: 0; width: 152px; height: 76px; margin-left: -76px; background: var(--accent); -webkit-mask: url(../../Resources/AppIcon.icon/Assets/mobius.svg) center / 236px 236px no-repeat; mask: url(../../Resources/AppIcon.icon/Assets/mobius.svg) center / 236px 236px no-repeat; }
+  .glow { position: absolute; left: -30px; right: -30px; top: 62px; height: 100px; background: radial-gradient(closest-side, var(--glow), transparent); }
+  .lid, .base { position: absolute; background: linear-gradient(var(--lid)); }
+  .lid { left: 4px; right: 4px; top: 98px; height: 8px; border-radius: 7px 7px 1px 1px; }
+  .base { left: 0; right: 0; top: 107.5px; height: 13px; border-radius: 2px 2px 12px 12px; background: linear-gradient(var(--base)); }
+  .base::after { content: ""; position: absolute; left: 50%; top: 0; width: 62px; height: 4.5px; margin-left: -31px; border-radius: 0 0 5px 5px; background: var(--seam); opacity: .55; }
+  .panel { display: block; width: 100%; filter: drop-shadow(0 22px 34px var(--panel-shadow)); }
+</style>
+<div class="banner">
+  <div>
+    <div class="name">Nonstop</div>
+    <h1>Close the lid.<br>Keep working.</h1>
+    <div class="mac"><div class="glow"></div><div class="band"></div><div class="lid"></div><div class="base"></div></div>
+  </div>
+  <img class="panel" alt="">
+</div>
+<script>
+  const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = theme;
+  document.querySelector(".panel").src = `panel-${theme}.png`;
+</script>
+</html>

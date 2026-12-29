@@ -20,6 +20,8 @@ struct ExternalMonitor {
     private static let numberOfWriteAttempts = 12
     // 모니터가 다음 명령을 받을 수 있기까지 규격이 요구하는 시간(50밀리초)보다 길게 둠
     private static let pauseBetweenMessages: Duration = .milliseconds(60)
+    private static let numberOfSendsPerMessage = 2
+    private static let microsecondsBetweenSends: useconds_t = 10_000
 
     let id: String
     private let connection: CFTypeRef
@@ -72,8 +74,14 @@ struct ExternalMonitor {
     // 꺼진 모니터는 읽기에 답하지 않을 수 있어 확인하지 않음
     func turnOff() { _ = send(DDCMessage.write(PowerValue.off, to: Feature.power.rawValue)) }
 
+    // DELL U2723QE처럼 같은 명령을 연달아 두 번 받아야 답하는 모니터가 있음. 한 번만 보내면 빈 답이 옴
     private func send(_ message: [UInt8]) -> Bool {
         var message = message
-        return PrivateFrameworkFunction.writeToMonitor?(connection, Self.monitorAddress, Self.hostAddress, &message, UInt32(message.count)) == kIOReturnSuccess
+        var wasSent = false
+        for _ in 0..<Self.numberOfSendsPerMessage {
+            wasSent = PrivateFrameworkFunction.writeToMonitor?(connection, Self.monitorAddress, Self.hostAddress, &message, UInt32(message.count)) == kIOReturnSuccess || wasSent
+            usleep(Self.microsecondsBetweenSends)
+        }
+        return wasSent
     }
 }

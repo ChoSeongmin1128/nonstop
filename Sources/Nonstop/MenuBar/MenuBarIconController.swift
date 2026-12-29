@@ -7,13 +7,22 @@ final class MenuBarIconController: NSObject {
     private let button: NSStatusBarButton
     private let model: AppModel
     private let animator: MenuBarIconAnimator
+    private var areDisplaysAsleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0 { didSet { updateAnimatorVisibility() } }
+    // Nonstop이 어둡게 하거나 모니터 없이 덮은 동안에는 macOS가 화면 꺼짐을 알리지 않음
+    var areDisplaysHidden = false { didSet { updateAnimatorVisibility() } }
 
     init(button: NSStatusBarButton, model: AppModel) {
         self.button = button
         self.model = model
-        animator = MenuBarIconAnimator { [weak button] image in button?.image = image }
+        let movingIconView = MenuBarMovingIconView(), emptyImage = NSImage(size: MenuBarIconRenderer.imageSize)
+        animator = MenuBarIconAnimator { [weak button] image, isMoving in
+            let buttonImage = isMoving ? emptyImage : image
+            if button?.image !== buttonImage { button?.image = buttonImage }
+            movingIconView.show(isMoving ? image : nil)
+        }
         super.init()
-        animator.isDisplayAsleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
+        movingIconView.cover(button)
+        updateAnimatorVisibility()
         let notifications = NSWorkspace.shared.notificationCenter
         notifications.addObserver(self, selector: #selector(displaysDidSleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
         notifications.addObserver(self, selector: #selector(displaysDidWake), name: NSWorkspace.screensDidWakeNotification, object: nil)
@@ -33,9 +42,11 @@ final class MenuBarIconController: NSObject {
 
     @objc private func showCurrentState() {
         animator.show(Self.iconState(of: model))
-        button.setAccessibilityLabel(model.status.isOn ? "Nonstop, 켜짐" : "Nonstop, 꺼짐")
+        button.setAccessibilityLabel(model.status.isOn ? String(localized: "Nonstop, 켜짐") : String(localized: "Nonstop, 꺼짐"))
     }
 
-    @objc private func displaysDidSleep() { animator.isDisplayAsleep = true }
-    @objc private func displaysDidWake() { animator.isDisplayAsleep = false }
+    private func updateAnimatorVisibility() { animator.isIconHidden = areDisplaysAsleep || areDisplaysHidden }
+
+    @objc private func displaysDidSleep() { areDisplaysAsleep = true }
+    @objc private func displaysDidWake() { areDisplaysAsleep = false }
 }

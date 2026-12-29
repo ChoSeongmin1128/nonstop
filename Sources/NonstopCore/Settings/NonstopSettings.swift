@@ -5,6 +5,9 @@ public struct NonstopSettings: Codable, Hashable, Sendable {
     public var screenMode = ScreenMode.darkenWhenUnused
     public var unusedScreen = UnusedScreenSettings()
     public var locksWhenLidOpens = false
+    public var slowsAppsToSaveBattery = false
+    // 사용자가 스위치를 바꾼 앱만 식별자마다 적음. 처음 값에 앱이 더해져도 사용자가 고른 것이 바뀌지 않음
+    public var neverSlowsAppChosenByUser: [String: Bool] = [:]
     public var panelDurations: [KeepAwakeDuration] = [.indefinite, .minutes(120)]
     public var turnsOnWhenPowerAdapterConnects = true
     public var wifiAutoOnRules: [WiFiAutoOnRule] = []
@@ -16,12 +19,19 @@ public struct NonstopSettings: Codable, Hashable, Sendable {
     public var onOffShortcut: GlobalShortcut?
 
     public init() {}
+
+    public var identifiersOfAppsNeverSlowed: Set<String> { identifiersOfAppsNeverSlowed(byDefault: AppsNeverSlowedByDefault.identifiers) }
+
+    func identifiersOfAppsNeverSlowed(byDefault defaultIdentifiers: Set<String>) -> Set<String> {
+        defaultIdentifiers.filter { neverSlowsAppChosenByUser[$0] != false }.union(neverSlowsAppChosenByUser.filter(\.value).keys)
+    }
 }
 
 // 새 버전에서 추가된 항목이 없는 옛 설정 파일도 읽도록, 빠진 항목은 기본값으로 채움
 extension NonstopSettings {
     enum CodingKeys: String, CodingKey {
         case lowBatteryCutoff, turnsOffWhenOverheated, turnsOffWhenLowPowerModeTurnsOn, screenMode, unusedScreen, locksWhenLidOpens, panelDurations
+        case slowsAppsToSaveBattery, neverSlowsAppChosenByUser
         case turnsOnWhenPowerAdapterConnects, wifiAutoOnRules, scheduledWakes, durationAfterScheduledWake, historyRetention
         case animatesMenuBarIcon, offStateIconStyle, onOffShortcut
     }
@@ -38,6 +48,8 @@ extension NonstopSettings {
         try replaceDefault(\.screenMode, with: .screenMode)
         try replaceDefault(\.unusedScreen, with: .unusedScreen)
         try replaceDefault(\.locksWhenLidOpens, with: .locksWhenLidOpens)
+        try replaceDefault(\.slowsAppsToSaveBattery, with: .slowsAppsToSaveBattery)
+        try replaceDefault(\.neverSlowsAppChosenByUser, with: .neverSlowsAppChosenByUser)
         try replaceDefault(\.panelDurations, with: .panelDurations)
         try replaceDefault(\.turnsOnWhenPowerAdapterConnects, with: .turnsOnWhenPowerAdapterConnects)
         try replaceDefault(\.wifiAutoOnRules, with: .wifiAutoOnRules)

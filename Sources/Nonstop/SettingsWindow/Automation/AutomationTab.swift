@@ -15,7 +15,7 @@ struct AutomationTab: View {
     var body: some View {
         SettingsForm {
             Section {
-                SettingSwitch(title: "전원 어댑터 연결", isOn: model.settingBinding(\.turnsOnWhenPowerAdapterConnects))
+                SettingSwitch(title: String(localized: "전원 어댑터 연결"), isOn: model.settingBinding(\.turnsOnWhenPowerAdapterConnects))
                 ForEach(model.settings.wifiAutoOnRules, content: wifiRuleRow)
                 if networkNameEntry.isEditing {
                     WiFiNetworkNameEditor(
@@ -35,7 +35,7 @@ struct AutomationTab: View {
     }
 
     private func wifiRuleRow(_ rule: WiFiAutoOnRule) -> some View {
-        let title = "Wi-Fi: \(rule.networkName)"
+        let title = String(localized: "Wi-Fi: \(rule.networkName)")
         return LabeledContent(title) {
             HStack(spacing: 12) {
                 Button("삭제") { model.changeSettings { $0.wifiAutoOnRules.removeAll { $0.id == rule.id } } }

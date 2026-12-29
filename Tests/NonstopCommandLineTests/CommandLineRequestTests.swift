@@ -46,6 +46,8 @@ struct CommandLineRequestTests {
         ("on --agent Claude", .missingOption("--for 또는 --until")),
         ("on --agent Claude --for 2h --until 10:00", .conflictingOptions("--for", "--until")),
         ("on --agent Claude --for soon", .unreadableValue("--for", "soon")),
+        ("on --agent Claude --for 90", .unreadableValue("--for", "90")),
+        ("on --agent Claude --for 1.5", .unreadableValue("--for", "1.5")),
         ("on --agent Claude --until 10", .unreadableValue("--until", "10")),
         ("on --agent --for 2h", .missingValue("--agent")),
         ("off", .missingOption("--agent")),
@@ -61,18 +63,40 @@ struct CommandLineRequestTests {
         #expect(throws: expected) { try request(line) }
     }
 
+    @Test func turningOnTellsWhichProcessesRanTheCommand() {
+        func node(_ pid: pid_t, parent: pid_t) -> ProcessTree.Node { .init(identity: ProcessIdentity(pid: pid, startMicrosecondsSince1970: Int64(pid)), parentPID: parent, userID: 501) }
+        let tree = ProcessTree([node(1, parent: 0), node(10, parent: 1), node(11, parent: 10), node(12, parent: 11), node(20, parent: 1)])
+        let request = AgentKeepAwakeRequest(agentName: "Claude", endsAt: date(28, 20, 0))
+        #expect(request.withCallingProcesses(of: 12, in: tree).callingProcesses.map(\.pid) == [11, 10])
+        #expect(request.withCallingProcesses(of: getpid(), in: .current()).callingProcesses.first?.pid == getppid())
+    }
+
+    @Test func reportsWhetherItIsSavingBattery() throws {
+        var status = NonstopStatus()
+        status.savesBatteryWhileOn = true
+        #expect(StatusReport(status).text() == "꺼짐")
+        #expect(try StatusReport(status).json().contains("\"isSavingBattery\" : false"))
+        status.keepAwakeReasons = [KeepAwakeReason(.turnedOnByUser)]
+        #expect(StatusReport(status).text() == "켜짐\n- 수동, 무기한\n배터리 절약 중")
+        #expect(try StatusReport(status).json().contains("\"isSavingBattery\" : true"))
+    }
+
     @Test func reportsStatusAsTextAndJSON() throws {
         var status = NonstopStatus()
         status.keepAwakeReasons = [KeepAwakeReason(.requestedByAgent(name: "Claude", note: "야간 빌드"), endsAt: date(29, 5, 34)), KeepAwakeReason(.powerAdapterConnected)]
         status.batteryPercent = 78
-        #expect(StatusReport(status).text(timeZone: calendar.timeZone) == "켜짐\n- Claude, 야간 빌드, 12-29 05:34까지\n- 전원 어댑터 연결됨, 무기한")
+        #expect(StatusReport(status).text(timeZone: calendar.timeZone, now: date(28, 18, 0)) == "켜짐\n- Claude, 야간 빌드, 12-29 05:34까지\n- 전원 어댑터 연결됨, 무기한")
         let json = try #require(JSONSerialization.jsonObject(with: Data(StatusReport(status).json().utf8)) as? [String: Any])
         #expect(json["isOn"] as? Bool == true)
         #expect(json["batteryPercent"] as? Int == 78)
         #expect((json["reasons"] as? [[String: Any]])?.first?["endsAt"] as? String == "2026-12-28T20:34:00Z")
         status.screenRequests = [AgentScreenRequest(agentName: "Codex", endsAt: date(28, 18, 10))]
-        #expect(StatusReport(status).text(timeZone: calendar.timeZone).hasSuffix("\n화면 켬\n- Codex, 12-28 18:10까지"))
+        #expect(StatusReport(status).text(timeZone: calendar.timeZone, now: date(28, 18, 0)).hasSuffix("\n화면 켬\n- Codex, 12-28 18:10까지"))
+        status.sleepSettingFailure = .couldNotTurnOn
+        #expect(try StatusReport(status).json().contains("\"sleepSettingFailure\" : \"couldNotTurnOn\""))
+        status.screenRequests[0].endsAt = calendar.date(byAdding: .year, value: 1, to: date(28, 18, 10))!
+        #expect(StatusReport(status).text(timeZone: calendar.timeZone, now: date(28, 18, 0)).hasSuffix("- Codex, 2027-12-28 18:10까지"))
         status.automaticOffReason = .lowBattery
-        #expect(StatusReport(status).text(timeZone: calendar.timeZone).hasPrefix("꺼짐, 배터리 부족"))
+        #expect(StatusReport(status).text(timeZone: calendar.timeZone, now: date(28, 18, 0)).hasPrefix("꺼짐, 배터리 부족"))
     }
 }

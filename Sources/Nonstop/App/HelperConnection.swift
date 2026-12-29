@@ -16,6 +16,8 @@ protocol HelperConnection: AnyObject {
     func attachApp(settings: NonstopSettings) async throws
     func send(_ command: NonstopCommand) async throws
     func reportConnectedWiFi(networkName: String?) async throws
+    func reportExternalDisplay(isConnected: Bool) async throws
+    func reportSlowedProcesses(_ slowedProcesses: SlowedProcesses?) async throws
     func loadHistory() async throws -> [HistoryEntry]
     func clearHistory() async throws
 }

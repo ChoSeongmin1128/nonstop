@@ -39,11 +39,22 @@ struct NonstopSettingsTests {
         #expect(!settings.locksWhenLidOpens)
     }
 
+    @Test func appsNeverSlowedByDefaultCanBeRemovedAndStayRemoved() throws {
+        var settings = NonstopSettings()
+        #expect(settings.identifiersOfAppsNeverSlowed == AppsNeverSlowedByDefault.identifiers)
+        #expect(settings.identifiersOfAppsNeverSlowed.isSuperset(of: ["com.t3tools.t3code", "com.carriez.rustdesk", "io.tailscale.ipn.macsys", "tv.parsec.www"]))
+        settings.neverSlowsAppChosenByUser = ["com.carriez.rustdesk": false, "com.apple.Notes": false, "com.figma.Desktop": true]
+        let loaded = try JSONDecoder().decode(NonstopSettings.self, from: JSONEncoder().encode(settings))
+        #expect(loaded.identifiersOfAppsNeverSlowed == AppsNeverSlowedByDefault.identifiers.subtracting(["com.carriez.rustdesk"]).union(["com.figma.Desktop"]))
+        // 나중 버전에서 처음 값에 앱이 더해진 때
+        #expect(loaded.identifiersOfAppsNeverSlowed(byDefault: ["com.apple.Notes", "com.apple.mail"]) == ["com.apple.mail", "com.figma.Desktop"])
+    }
+
     @Test func weekdaysText() {
         let time = ClockTime(hour: 6, minute: 30)
-        #expect(ScheduledWake(time: time, weekdays: Set(Weekday.allCases)).weekdaysText == "매일")
-        #expect(ScheduledWake(time: time, weekdays: Weekday.workdays).weekdaysText == "평일")
-        #expect(ScheduledWake(time: time, weekdays: Weekday.weekend).weekdaysText == "주말")
-        #expect(ScheduledWake(time: time, weekdays: [.sunday, .monday, .wednesday]).weekdaysText == "월, 수, 일")
+        #expect(ScheduledWake(time: time, weekdays: Set(Weekday.allCases)).weekdaysText() == "매일")
+        #expect(ScheduledWake(time: time, weekdays: Weekday.workdays).weekdaysText() == "평일")
+        #expect(ScheduledWake(time: time, weekdays: Weekday.weekend).weekdaysText() == "주말")
+        #expect(ScheduledWake(time: time, weekdays: [.sunday, .monday, .wednesday]).weekdaysText(locale: koreanLocale) == "월, 수, 일")
     }
 }

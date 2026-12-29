@@ -34,12 +34,21 @@ final class DaemonHelperConnection: HelperConnection {
 
     func attachApp(settings: NonstopSettings) async throws {
         _ = try await reply(to: .attachApp(settings))
-        isAppAttached = session != nil
+        // 답을 받은 직후 도우미가 끝났으면 다시 연결하게 함
+        guard session != nil else { throw HelperConnectionError.notConnected }
+        isAppAttached = true
     }
 
     func send(_ command: NonstopCommand) async throws { _ = try await reply(to: .command(command)) }
 
     func reportConnectedWiFi(networkName: String?) async throws { _ = try await reply(to: .reportConnectedWiFi(networkName: networkName)) }
+
+    func reportExternalDisplay(isConnected: Bool) async throws { _ = try await reply(to: .reportExternalDisplay(isConnected: isConnected)) }
+
+    func reportSlowedProcesses(_ slowedProcesses: SlowedProcesses?) async throws {
+        guard let app = ProcessIdentity.running(getpid()) else { throw HelperConnectionError.notConnected }
+        _ = try await reply(to: .reportSlowedProcesses(slowedProcesses, app: app))
+    }
 
     func loadHistory() async throws -> [HistoryEntry] {
         guard case .history(let entries) = try await reply(to: .readHistory) else { throw HelperConnectionError.notConnected }

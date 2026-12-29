@@ -17,6 +17,10 @@ struct ScheduledWakesTab: View {
             }
             Section { DurationAfterWakeRow(duration: model.settingBinding(\.durationAfterScheduledWake)) }
         }
+        // 설정 초기화로 편집하던 항목이 없어지면 편집 칸도 함께 사라짐
+        .onChange(of: model.settings.scheduledWakes) { _, scheduledWakes in
+            if let editedWakeID = draft?.editedWakeID, !scheduledWakes.contains(where: { $0.id == editedWakeID }) { draft = nil }
+        }
     }
 
     @ViewBuilder private var editor: some View {
@@ -31,6 +35,7 @@ struct ScheduledWakesTab: View {
             HStack(spacing: 12) {
                 HStack {
                     Button("편집…") { draft = ScheduledWakeDraft(editing: wake) }
+                        .disabled(draft != nil)
                         .accessibilityLabel("\(title) 편집")
                     Button("삭제") { model.changeSettings { $0.scheduledWakes.removeAll { $0.id == wake.id } } }
                         .accessibilityLabel("\(title) 삭제")
@@ -41,7 +46,7 @@ struct ScheduledWakesTab: View {
                 .labelsHidden()
             }
         } label: {
-            SettingLabel(title: title, caption: wake.weekdaysText)
+            SettingLabel(title: title, caption: wake.weekdaysText())
         }
     }
 

@@ -16,9 +16,10 @@ public struct IOKitWakeControl: SystemWakeControl {
         })
     }
 
-    public func reserveWake(at date: Date) {
+    public func reserveWake(at date: Date) -> Bool {
         let result = IOPMSchedulePowerEvent(date as CFDate, NonstopBundleIdentifier.helper as CFString, kIOPMAutoWake as CFString)
         if result != kIOReturnSuccess { Self.logger.error("깨우기를 예약하지 못함 \(result)") }
+        return result == kIOReturnSuccess
     }
 
     public func cancelWake(at date: Date) {

@@ -31,12 +31,13 @@ struct CommandLineOptions {
     mutating func takeEndDate(now: Date, calendar: Calendar) throws(CommandLineUsageError) -> Date {
         switch (takeValue("--for"), takeValue("--until")) {
         case (let length?, nil):
-            guard let minutes = DurationText.minutes(typed: length) else { throw .unreadableValue("--for", length) }
+            // 숫자만 쓰면 분인지 시간인지 알 수 없음
+            guard Double(length) == nil, let minutes = DurationText.minutes(typed: length) else { throw .unreadableValue("--for", length) }
             return now + TimeInterval(minutes * 60)
         case (nil, let endTime?):
             guard let endDate = Self.endDate(from: endTime, now: now, calendar: calendar) else { throw .unreadableValue("--until", endTime) }
             return endDate
-        case (nil, nil): throw .missingOption("--for 또는 --until")
+        case (nil, nil): throw .missingOption(String(localized: "--for 또는 --until"))
         case (.some, .some): throw .conflictingOptions("--for", "--until")
         }
     }

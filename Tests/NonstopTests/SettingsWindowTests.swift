@@ -200,7 +200,7 @@ struct SettingsWindowTests {
 
     private var windowFitsSelectedTab: Bool {
         guard let contentHeight = tabViewController.contentHeights[tabViewController.selectedTab] else { return false }
-        return abs(window.contentLayoutRect.height - contentHeight) <= 1
+        return (0..<1).contains(window.contentLayoutRect.height - contentHeight)
     }
 
     private func waitForLayout() { RunLoop.main.run(until: .now + 0.3) }
@@ -215,11 +215,19 @@ struct SettingsWindowTests {
         waitForLayout()
     }
 
+    @Test func contentFillsTheWindowFromTheStart() throws {
+        let contentSize = try #require(window.contentView).frame.size
+        #expect(contentSize == window.contentLayoutRect.size)
+        waitForLayout()
+        #expect(window.contentView?.frame.size == contentSize)
+        #expect(windowFitsSelectedTab)
+    }
+
     @Test func windowTitleAndHeightFollowTheSelectedTab() {
         #expect(!window.isVisible)
         waitUntil { windowFitsSelectedTab }
         #expect(windowFitsSelectedTab)
-        #expect(window.toolbar?.items.map(\.label) == ["일반", "시간", "화면", "자동화", "깨우기", "기록"])
+        #expect(window.toolbar?.items.map(\.label) == ["일반", "시간", "화면", "배터리", "자동화", "깨우기", "기록"])
         let windowTop = window.frame.maxY
         for tab in SettingsTab.allCases {
             select(tab)
@@ -230,16 +238,51 @@ struct SettingsWindowTests {
         }
     }
 
+    @Test(arguments: SettingsTab.allCases)
+    func contentIsNotSqueezedWhenTheWindowIsSlightlyShorter(tab: SettingsTab) throws {
+        select(tab)
+        waitUntil { windowFitsSelectedTab }
+        let contentHeight = try #require(tabViewController.contentHeights[tab])
+        // 처음 줄인 높이는 창이 되돌릴 수 있어 두 번 줄임
+        for missingHeight in [1.0, 2.0] {
+            window.setContentSize(CGSize(width: SettingsTabContent.width, height: contentHeight.rounded(.down) - missingHeight))
+            waitForLayout()
+        }
+        #expect(window.contentLayoutRect.height < contentHeight)
+        #expect(tabViewController.contentHeights[tab] == contentHeight)
+    }
+
+    @Test(.savesPicturesOnly, arguments: ScreenMode.allCases)
+    func screenModesTabInTheRealWindow(mode: ScreenMode) throws {
+        model.changeSettings { $0.screenMode = mode }
+        select(.screenModes)
+        for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            window.appearance = NSAppearance(named: appearance)
+            waitForLayout()
+            try saveBitmap("settings-window-\(mode)-\(suffix)", of: try #require(window.contentView?.superview))
+        }
+    }
+
     @Test func windowGrowsWithItsContentUpToTheLimit() {
         select(.scheduledWakes)
+        waitUntil { windowFitsSelectedTab }
         let emptyHeight = window.frame.height
         model.changeSettings { $0.scheduledWakes = [weekdayMorning] }
-        waitForLayout()
+        waitUntil { window.frame.height > emptyHeight && windowFitsSelectedTab }
         #expect(window.frame.height > emptyHeight)
         #expect(windowFitsSelectedTab)
         model.changeSettings { $0.scheduledWakes = (0..<40).map { ScheduledWake(time: ClockTime(hour: 6, minute: $0), weekdays: Weekday.workdays) } }
+        waitUntil { window.contentLayoutRect.height == SettingsFormMetrics.maximumHeight }
+        #expect(window.contentLayoutRect.height == SettingsFormMetrics.maximumHeight)
+    }
+
+    @Test func choosingIndefiniteWhileTypingALengthKeepsIndefinite() throws {
+        select(.scheduledWakes)
+        type("90분", into: try #require(editableTextField(in: window)))
+        model.changeSettings { $0.durationAfterScheduledWake = .indefinite }
+        waitUntil { editableTextField(in: window) == nil }
         waitForLayout()
-        #expect(abs(window.contentLayoutRect.height - SettingsFormMetrics.maximumHeight) <= 1)
+        #expect(model.settings.durationAfterScheduledWake == .indefinite)
     }
 
     @Test(arguments: [("35", 35), ("abc", 20), ("150", 20), ("0", 20), ("", 20)])
@@ -257,7 +300,7 @@ struct SettingsWindowTests {
     func lengthAfterAScheduledWakeAcceptsHoursAndMinutes(typedText: String, savedMinutes: Int) throws {
         select(.scheduledWakes)
         let field = try #require(editableTextField(in: window))
-        #expect(field.stringValue == "2시간")
+        #expect(field.stringValue == DurationText.hoursAndMinutes(120))
         type(typedText, into: field)
         window.makeFirstResponder(nil)
         waitUntil { model.settings.durationAfterScheduledWake == .minutes(savedMinutes) && field.stringValue == DurationText.hoursAndMinutes(savedMinutes) }
@@ -318,12 +361,12 @@ struct SettingsTabSnapshotTests {
         try saveSnapshot("settings-\(name)", SettingsTabContent(tab: tab, model: model, wifiNetworkAccess: FakeWiFiNetworkAccess(locationPermission)))
     }
 
-    @Test func general() throws {
+    @Test(.savesPicturesOnly) func general() throws {
         try saveTab("general", .general)
         try saveTab("general-cutoff-off", .general) { $0.lowBatteryCutoff.isEnabled = false }
     }
 
-    @Test func durations() throws {
+    @Test(.savesPicturesOnly) func durations() throws {
         try saveTab("durations", .durations) { $0.addPanelDuration(tenOClock) }
         let model = makeModelWithTemporarySettings()
         for (name, draft) in [("length", PanelDurationDraft.length(HoursAndMinutesDraft(hoursText: "1", minutesText: "30"))), ("duplicate", .length(HoursAndMinutesDraft(hoursText: "2"))), ("end-time", .endTime(ClockTime(hour: 10, minute: 0)))] {
@@ -331,14 +374,29 @@ struct SettingsTabSnapshotTests {
         }
     }
 
-    @Test func screenModes() throws {
+    @Test(.savesPicturesOnly) func screenModes() throws {
         try saveTab("screen-modes", .screenModes)
         let model = makeModelWithTemporarySettings()
         model.changeSettings { $0.screenMode = .keepDisplayOn }
         try saveSnapshot("settings-screen-modes-keep-on", ScreenModesTab(model: model).frame(width: SettingsTabContent.width))
     }
 
-    @Test func automation() throws {
+    @Test(.savesPicturesOnly) func battery() throws {
+        func app(_ name: String, _ path: String, _ usage: Double, isUsedByAgent: Bool = false) -> AppUsageList.AppUsage {
+            .init(app: AppBundle(identifier: name, name: name, path: path), averageCPUUsage: usage, isUsedByAgent: isUsedByAgent)
+        }
+        for (name, isOn) in [("battery-off", false), ("battery-on", true)] {
+            let model = makeModelWithTemporarySettings()
+            model.changeSettings { $0.slowsAppsToSaveBattery = isOn; $0.neverSlowsAppChosenByUser = isOn ? ["Terminal": true] : [:] }
+            model.appUsageList.show([
+                app("Terminal", "/System/Applications/Utilities/Terminal.app", 1.38, isUsedByAgent: true), app("Mail", "/System/Applications/Mail.app", 0.09),
+                app("Notes", "/System/Applications/Notes.app", 0.004), app("Music", "/System/Applications/Music.app", 0.12),
+            ])
+            try saveSnapshot("settings-\(name)", SettingsTabContent(tab: .battery, model: model, wifiNetworkAccess: FakeWiFiNetworkAccess(.allowed)))
+        }
+    }
+
+    @Test(.savesPicturesOnly) func automation() throws {
         try saveTab("automation-empty", .automation)
         for (name, permission) in [("allowed", LocationPermission.allowed), ("denied", .denied), ("not-requested", .notRequested)] {
             try saveTab("automation-\(name)", .automation, locationPermission: permission) { $0.addWiFiAutoOnRule(for: "회사") }
@@ -349,7 +407,7 @@ struct SettingsTabSnapshotTests {
         try saveSnapshot("settings-automation-adding", AutomationTab(model: makeModelWithTemporarySettings(), wifiNetworkAccess: wifiNetworkAccess, networkNameEntry: entry).frame(width: SettingsTabContent.width))
     }
 
-    @Test func scheduledWakes() throws {
+    @Test(.savesPicturesOnly) func scheduledWakes() throws {
         try saveTab("scheduled-wakes-empty", .scheduledWakes)
         try saveTab("scheduled-wakes", .scheduledWakes) { $0.scheduledWakes = [weekdayMorning, weekendMorning] }
         try saveTab("scheduled-wakes-indefinite", .scheduledWakes) {
@@ -362,7 +420,7 @@ struct SettingsTabSnapshotTests {
         try saveSnapshot("settings-scheduled-wakes-adding", ScheduledWakesTab(model: model, draft: ScheduledWakeDraft(newWakeAt: ClockTime(hour: 7, minute: 0))).frame(width: SettingsTabContent.width))
     }
 
-    @Test func history() async throws {
+    @Test(.savesPicturesOnly) func history() async throws {
         try saveTab("history-empty", .history)
         let helper = FakeHelperConnection()
         let startOfToday = Calendar.current.startOfDay(for: .now)

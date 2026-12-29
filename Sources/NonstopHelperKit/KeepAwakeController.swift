@@ -13,7 +13,8 @@ public final class KeepAwakeController {
     private let powerConditionReader: any PowerConditionReader
     private let sleepControl: any SystemSleepControl
     private let wakeControl: any SystemWakeControl
-    private let sleepDisabledKeeper: SleepDisabledKeeper
+    private var sleepDisabledKeeper: SleepDisabledKeeper
+    private var slowedProcessRestorer: SlowedProcessRestorer
     private let historyFile: HistoryFile
     private let lidClosedSleepDelay: Duration
     private let idleTimeBeforeExit: Duration
@@ -27,6 +28,7 @@ public final class KeepAwakeController {
     private var statusReceivers: [UUID: @MainActor (NonstopStatus) -> Void] = [:]
     private var reservedWakeDates: Set<Date>?
     private var sleepStartWhileOn: Date?
+    private var hasExternalDisplay: Bool?
     private var lidClosedSleepTask: Task<Void, Never>?
     private var idleCountdown: Task<Void, Never>?
     private lazy var nextDecisionTimer = WallClockTimer { [weak self] in self?.updateKeepingAwake() }
@@ -35,6 +37,7 @@ public final class KeepAwakeController {
         powerConditionReader: any PowerConditionReader,
         sleepControl: any SystemSleepControl,
         wakeControl: any SystemWakeControl,
+        slowedProcessControl: any SlowedProcessControl,
         markFile: TurnedOnByNonstopMarkFile,
         historyFile: HistoryFile,
         lidClosedSleepDelay: Duration = defaultLidClosedSleepDelay,
@@ -48,6 +51,7 @@ public final class KeepAwakeController {
         self.sleepControl = sleepControl
         self.wakeControl = wakeControl
         sleepDisabledKeeper = SleepDisabledKeeper(sleepControl: sleepControl, markFile: markFile)
+        slowedProcessRestorer = SlowedProcessRestorer(control: slowedProcessControl)
         self.historyFile = historyFile
         self.lidClosedSleepDelay = lidClosedSleepDelay
         self.idleTimeBeforeExit = idleTimeBeforeExit
@@ -75,8 +79,12 @@ public final class KeepAwakeController {
 
     public func turnOffAndExit() {
         statusReceivers = [:]
+        // 도우미가 끝난 뒤 앱까지 갑자기 끝나면 되돌릴 것이 없음
+        slowedProcessRestorer.restoreAll()
         stateMachine.detachApp()
         updateKeepingAwake()
+        // 허용이 꺼져 끝나는 때는 다시 뜨지 않으므로, 되돌리지 못했으면 한 번 더 시도함
+        if sleepDisabledKeeper.isTurnedOnByNonstop { updateKeepingAwake() }
         exitHelper()
     }
 
@@ -104,6 +112,7 @@ public final class KeepAwakeController {
     func clientDidDisconnect(sessionID: UUID) {
         defer { exitWhenIdle() }
         guard statusReceivers.removeValue(forKey: sessionID) != nil, statusReceivers.isEmpty else { return }
+        slowedProcessRestorer.restoreAll()
         stateMachine.detachApp()
         updateKeepingAwake()
     }
@@ -113,8 +122,19 @@ public final class KeepAwakeController {
         updateKeepingAwake()
     }
 
+    func reportExternalDisplay(isConnected: Bool) {
+        hasExternalDisplay = isConnected
+        updateKeepingAwake()
+    }
+
+    func reportSlowedProcesses(_ slowedProcesses: SlowedProcesses?, ofUser userID: uid_t) throws(HelperFailure) {
+        // 연결된 앱이 없으면 끊길 때 되돌릴 수 없으므로 느리게 하지 않게 함
+        guard !statusReceivers.isEmpty else { throw .appNotRunning }
+        slowedProcessRestorer.remember(slowedProcesses, ofUser: userID)
+    }
+
     func carryOut(_ command: NonstopCommand) throws(HelperFailure) {
-        try stateMachine.carryOut(command, under: powerConditionReader.readPowerConditions(), now: now(), calendar: calendar())
+        try stateMachine.carryOut(command, under: readPowerConditions(), now: now(), calendar: calendar())
         updateKeepingAwake()
     }
 
@@ -123,7 +143,7 @@ public final class KeepAwakeController {
     func clearHistory() { historyFile.removeAll() }
 
     public func updateKeepingAwake() {
-        let decision = stateMachine.decide(under: powerConditionReader.readPowerConditions(), now: now(), calendar: calendar())
+        let decision = stateMachine.decide(under: readPowerConditions(), now: now(), calendar: calendar())
         let newStatus = statusAfterChangingSleepSetting(decision.status)
         // 배터리로 덮인 채 예약으로 깨면 macOS가 곧 다시 잠들게 하므로 사용자가 쓰는 중임을 알림
         if newStatus.isOn, !status.isOn, decision.hasJustWokenOnSchedule { wakeControl.reportUserActivity() }
@@ -135,6 +155,12 @@ public final class KeepAwakeController {
             status = newStatus
             statusReceivers.values.forEach { $0(newStatus) }
         }
+    }
+
+    private func readPowerConditions() -> PowerConditions {
+        var conditions = powerConditionReader.readPowerConditions()
+        conditions.hasExternalDisplay = hasExternalDisplay
+        return conditions
     }
 
     private func statusAfterChangingSleepSetting(_ decidedStatus: NonstopStatus) -> NonstopStatus {
@@ -161,9 +187,10 @@ public final class KeepAwakeController {
     }
 
     private func requestSleepIfLidIsClosed() {
-        let conditions = powerConditionReader.readPowerConditions()
-        guard !status.isOn, sleepControl.isSleepDisabled == false, conditions.isLidClosed == true, conditions.closedLidCausesSleep == true else { return }
-        sleepControl.requestSleep()
+        let conditions = readPowerConditions()
+        guard !status.isOn, sleepControl.isSleepDisabled == false, conditions.isLidClosed == true else { return }
+        // macOS는 전원 어댑터와 외부 화면이 모두 있을 때만 덮은 채 쓰게 함. AppleClamshellCausesSleep은 덮은 채 모니터를 연결하거나 빼면 옛 값으로 남아 쓰지 않음
+        if !conditions.isPowerAdapterConnected || conditions.hasExternalDisplay == false { sleepControl.requestSleep() }
     }
 
     private func recordHistory(_ entries: [HistoryEntry]) {
@@ -172,8 +199,7 @@ public final class KeepAwakeController {
 
     private func reserveWakes(at dates: Set<Date>) {
         guard dates != reservedWakeDates else { return }
-        wakeControl.replaceReservedWakes(with: dates)
-        reservedWakeDates = dates
+        reservedWakeDates = wakeControl.replaceReservedWakes(with: dates) ? dates : nil
     }
 
     private func scheduleNextDecision(at decisionDate: Date?, checksSleepSetting: Bool) {

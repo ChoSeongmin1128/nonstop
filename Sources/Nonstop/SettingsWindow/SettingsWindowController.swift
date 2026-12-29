@@ -17,8 +17,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show() {
         NSApp.setActivationPolicy(.regular)
         if !window.isVisible { window.center() }
-        window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        // 앱이 활성화되기 전에 앞으로 보내면 다른 창 아래에 떴다가 올라옴
+        window.orderFrontRegardless()
+        window.makeKey()
         startShowingErrorAlerts()
     }
 
@@ -43,7 +45,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let alert = NSAlert()
         alert.messageText = message
         await alert.beginSheetModal(for: window)
-        model.errorMessage = nil
+        // 알림이 떠 있는 동안 생긴 다른 오류는 이어서 보여 줌
+        if model.errorMessage == message { model.errorMessage = nil }
     }
 
     private func makeWindow() -> NSWindow {
@@ -53,7 +56,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false
         window.delegate = self
-        // 처음 보일 때 창 크기가 바뀌지 않도록 내용 높이를 먼저 계산함. 내용 높이가 창보다 먼저 정해지면 창이 그 높이를 받지 못하므로 한 번 더 맞춤
+        // 처음 보일 때 창 크기가 바뀌지 않도록 내용 높이를 먼저 계산해 맞춤
         window.layoutIfNeeded()
         tabViewController.resizeWindowToSelectedTab()
         return window

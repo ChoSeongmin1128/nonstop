@@ -10,8 +10,8 @@ struct HistoryTab: View {
         SettingsForm {
             Section {
                 SettingSegmentedPicker(
-                    title: "보관 기간",
-                    caption: "기본값 \(NonstopSettings().historyRetention.title)",
+                    title: String(localized: "보관 기간"),
+                    caption: String(localized: "기본값 \(NonstopSettings().historyRetention.title)"),
                     options: HistoryRetention.allCases,
                     optionTitle: \.title,
                     selection: model.settingBinding(\.historyRetention)
@@ -28,6 +28,8 @@ struct HistoryTab: View {
             await model.loadHistory()
         }
         .onChange(of: model.settings.historyRetention) { Task { await model.loadHistory() } }
+        // 상태가 바뀌지 않는 기록(깨우기 실패 등)은 알림이 오지 않음
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in Task { await model.loadHistory() } }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in now = .now }
         .alert("기록을 지우겠습니까?", isPresented: $isConfirmingClear) {
             Button("지우기", role: .destructive) { Task { await model.clearHistory() } }

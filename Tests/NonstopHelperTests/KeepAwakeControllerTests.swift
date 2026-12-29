@@ -106,20 +106,85 @@ struct KeepAwakeControllerTests {
     }
 
     @Test(arguments: [
-        (isLidClosed: true, closedLidCausesSleep: true, sleepRequestCount: 1),
-        (isLidClosed: false, closedLidCausesSleep: true, sleepRequestCount: 0),
-        (isLidClosed: true, closedLidCausesSleep: false, sleepRequestCount: 0),
-    ])
-    func turningOffWithTheLidClosedRequestsSleep(isLidClosed: Bool, closedLidCausesSleep: Bool, sleepRequestCount: Int) async throws {
-        helper.attachApp()
-        try helper.controller.carryOut(.turnOn(.indefinite))
+        (isLidClosed: true, isPowerAdapterConnected: false, hasExternalDisplay: false, sleepRequestCount: 1),
+        (isLidClosed: true, isPowerAdapterConnected: false, hasExternalDisplay: true, sleepRequestCount: 1),
+        (isLidClosed: true, isPowerAdapterConnected: false, hasExternalDisplay: nil, sleepRequestCount: 1),
+        (isLidClosed: true, isPowerAdapterConnected: true, hasExternalDisplay: false, sleepRequestCount: 1),
+        (isLidClosed: true, isPowerAdapterConnected: true, hasExternalDisplay: true, sleepRequestCount: 0),
+        (isLidClosed: true, isPowerAdapterConnected: true, hasExternalDisplay: nil, sleepRequestCount: 0),
+        (isLidClosed: false, isPowerAdapterConnected: false, hasExternalDisplay: false, sleepRequestCount: 0),
+    ] as [(Bool, Bool, Bool?, Int)])
+    func turningOffRequestsSleepOnlyWhenTheClosedMacIsNotInUse(isLidClosed: Bool, isPowerAdapterConnected: Bool, hasExternalDisplay: Bool?, sleepRequestCount: Int) async throws {
+        var settings = NonstopSettings()
+        settings.turnsOnWhenPowerAdapterConnects = false
+        helper.attachApp(settings: settings)
+        // 모니터 없이 덮고 켠 채 옮긴 뒤, 덮은 채 모니터와 어댑터를 연결하거나 빼는 순서
         helper.powerConditionReader.conditions.isLidClosed = true
+        try helper.controller.carryOut(.turnOn(.indefinite))
+        helper.changeConditions { $0.isPowerAdapterConnected = isPowerAdapterConnected }
+        hasExternalDisplay.map(helper.controller.reportExternalDisplay)
         try helper.controller.carryOut(.turnOff)
         #expect(helper.sleepControl.sleepRequestCount == 0)
         helper.powerConditionReader.conditions.isLidClosed = isLidClosed
-        helper.powerConditionReader.conditions.closedLidCausesSleep = closedLidCausesSleep
+        if sleepRequestCount > 0 { try await waitUntil { helper.sleepControl.sleepRequestCount > 0 } }
         try await Task.sleep(for: .milliseconds(200))
         #expect(helper.sleepControl.sleepRequestCount == sleepRequestCount)
+    }
+
+    @Test func unpluggingTheDisplayWhileOverheatedTurnsOff() throws {
+        helper.attachApp()
+        helper.controller.reportExternalDisplay(isConnected: true)
+        try helper.controller.carryOut(.turnOn(.indefinite))
+        helper.changeConditions { $0.isLidClosed = true; $0.thermalPressureLevel = 2 }
+        #expect(helper.controller.status.isOn)
+        helper.controller.reportExternalDisplay(isConnected: false)
+        #expect(helper.controller.status.automaticOffReason == .overheated)
+        #expect(helper.sleepControl.isSleepDisabled == false)
+    }
+
+    @Test func restoresEvenIfTheMarkDisappearsWhileOn() throws {
+        helper.attachApp()
+        try helper.controller.carryOut(.turnOn(.indefinite))
+        try helper.markFile.remove()
+        helper.controller.updateKeepingAwake()
+        #expect(helper.markFile.exists)
+        try helper.markFile.remove()
+        try helper.controller.carryOut(.turnOff)
+        #expect(helper.sleepControl.isSleepDisabled == false)
+        #expect(helper.controller.status.sleepSettingFailure == nil)
+    }
+
+    @Test func markStaysUntilTheSettingIsReallyWritten() throws {
+        helper.attachApp()
+        try helper.controller.carryOut(.turnOn(.indefinite))
+        helper.sleepControl.failsToWrite = true
+        try helper.controller.carryOut(.turnOff)
+        #expect(helper.sleepControl.isSleepDisabled == false)
+        #expect(helper.markFile.exists)
+        helper.sleepControl.failsToWrite = false
+        helper.controller.updateKeepingAwake()
+        #expect(!helper.markFile.exists)
+    }
+
+    @Test func failingToRestoreBeforeExitingIsTriedAgain() throws {
+        helper.attachApp()
+        try helper.controller.carryOut(.turnOn(.indefinite))
+        helper.sleepControl.ignoresChanges = true
+        helper.sleepControl.onWrite = { [sleepControl = helper.sleepControl] _ in if sleepControl.writtenValues.count == 3 { sleepControl.ignoresChanges = false } }
+        helper.controller.turnOffAndExit()
+        #expect(helper.sleepControl.isSleepDisabled == false)
+        #expect(helper.exitCount == 1)
+    }
+
+    @Test func failedWakeReservationIsTriedAgain() {
+        var settings = NonstopSettings()
+        settings.scheduledWakes = [ScheduledWake(time: ClockTime(hour: 6, minute: 30), weekdays: Weekday.workdays)]
+        helper.wakeControl.canReserve = false
+        helper.attachApp(settings: settings)
+        #expect(helper.wakeControl.datesReservedByNonstop.isEmpty)
+        helper.wakeControl.canReserve = true
+        helper.controller.updateKeepingAwake()
+        #expect(helper.wakeControl.datesReservedByNonstop == [december2026(29, 6, 30), december2026(30, 6, 30)])
     }
 
     @Test func turningOnAgainCancelsTheSleepRequest() async throws {

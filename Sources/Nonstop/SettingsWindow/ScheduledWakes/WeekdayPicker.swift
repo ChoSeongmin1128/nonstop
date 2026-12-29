@@ -9,9 +9,9 @@ struct WeekdayPicker: View {
     var body: some View {
         HStack(spacing: 6) {
             ForEach(Weekday.allCases, id: \.self) { weekday in
-                Toggle(isOn: isSelected(weekday)) { Text(weekday.shortTitle) }
+                Toggle(isOn: isSelected(weekday)) { Text(weekday.initial()) }
                     .toggleStyle(CircleToggleStyle(diameter: Self.buttonDiameter))
-                    .accessibilityLabel("\(weekday.shortTitle)요일")
+                    .accessibilityLabel(weekday.fullName())
             }
         }
     }

@@ -94,6 +94,30 @@ struct HelperConnectionTests {
         #expect(!fixture.helper.controller.status.isOn)
     }
 
+    @Test func losingTheAppRestoresWhatItSlowed() async throws {
+        let fixture = XPCHelperFixture { _ in .app }
+        defer { fixture.tearDown() }
+        let app = fixture.helper.processControl.start(10, "/Applications/Drawing.app/Contents/MacOS/Drawing")
+        fixture.helper.processControl.change(10) { $0.isSlowed = true }
+        let connection = fixture.connectApp(), slowed = SlowedProcesses(beganAt: december2026(28, 18, 0), identities: [app])
+        // 연결된 앱이 없으면 끊길 때 되돌릴 수 없음
+        await #expect(throws: HelperFailure.appNotRunning) { try await connection.reportSlowedProcesses(slowed) }
+        try await connection.attachApp(settings: NonstopSettings())
+        try await connection.reportSlowedProcesses(slowed)
+        #expect(fixture.helper.processControl.slowedPIDs == [10])
+        fixture.endClientSessions()
+        try await waitUntil { fixture.helper.processControl.slowedPIDs.isEmpty }
+        #expect(fixture.helper.processControl.slowedPIDs.isEmpty)
+    }
+
+    @Test func anAppThatIsNotRunningCannotReportSlowedProcesses() async throws {
+        let fixture = XPCHelperFixture { _ in .app }
+        defer { fixture.tearDown() }
+        fixture.helper.attachApp()
+        let request = HelperRequest.reportSlowedProcesses(nil, app: ProcessIdentity(pid: getpid(), startMicrosecondsSince1970: 0))
+        #expect(try await reply(to: request, from: fixture.openSession()) == .failed(.requestNotPermitted))
+    }
+
     @Test func losingTheHelperIsReportedAndTheAppCanAttachAgain() async throws {
         let fixture = XPCHelperFixture { _ in .app }
         defer { fixture.tearDown() }
@@ -128,7 +152,7 @@ struct HelperConnectionTests {
         let agentCommand = HelperRequest.command(.turnOnForAgent(AgentKeepAwakeRequest(agentName: "Claude", endsAt: december2026(28, 20, 0))))
         #expect(try await reply(to: agentCommand, from: session) == .failed(.appNotRunning))
         fixture.helper.attachApp()
-        for request: HelperRequest in [.attachApp(NonstopSettings()), .command(.turnOn(.indefinite)), .command(.turnOff), .command(.keepOnDespiteLowBattery), .command(.changeSettings(NonstopSettings())), .clearHistory, .reportConnectedWiFi(networkName: "Office")] {
+        for request: HelperRequest in [.attachApp(NonstopSettings()), .command(.turnOn(.indefinite)), .command(.turnOff), .command(.keepOnDespiteLowBattery), .command(.changeSettings(NonstopSettings())), .clearHistory, .reportConnectedWiFi(networkName: "Office"), .reportSlowedProcesses(nil, app: ProcessIdentity(pid: 1, startMicrosecondsSince1970: 0))] {
             #expect(try await reply(to: request, from: session) == .failed(.requestNotPermitted))
         }
         #expect(!fixture.helper.controller.status.isOn)

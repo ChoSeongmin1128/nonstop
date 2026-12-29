@@ -17,7 +17,8 @@ final class SettingsTabViewController: NSTabViewController {
         for tab in SettingsTab.allCases {
             let content = SettingsTabContent(tab: tab, model: model, wifiNetworkAccess: wifiNetworkAccess) { [weak self] height in
                 self?.contentHeights[tab] = height
-                self?.resizeWindowToSelectedTab()
+                // 배치하는 도중에 창 크기를 바꾸면 내용 틀이 창과 어긋나므로 배치가 끝난 뒤에 바꿈
+                RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { self?.resizeWindowToSelectedTab() } }
             }
             addTabViewItem(makeTabViewItem(for: tab, content: content))
         }
@@ -43,7 +44,7 @@ final class SettingsTabViewController: NSTabViewController {
     func resizeWindowToSelectedTab() {
         guard let window = viewIfLoaded?.window, let contentHeight = contentHeights[selectedTab] else { return }
         var frame = window.frame
-        frame.size = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: SettingsTabContent.width, height: contentHeight)).size
+        frame.size = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: SettingsTabContent.width, height: contentHeight.rounded(.up))).size
         frame.origin.y = window.frame.maxY - frame.height
         if window.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             window.animator().setFrame(frame, display: true)

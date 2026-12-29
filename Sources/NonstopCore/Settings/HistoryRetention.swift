@@ -1,3 +1,5 @@
+import Foundation
+
 public enum HistoryRetention: String, Codable, CaseIterable, Sendable {
     case days7, days30, days90, forever
 
@@ -10,5 +12,5 @@ public enum HistoryRetention: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    public var title: String { numberOfDays.map { "\($0)일" } ?? "무기한" }
+    public var title: String { numberOfDays.map { String(localized: "\($0)일") } ?? String(localized: "무기한(기록 보관)", defaultValue: "무기한") }
 }

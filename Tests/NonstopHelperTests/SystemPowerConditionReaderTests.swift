@@ -8,7 +8,6 @@ struct SystemPowerConditionReaderTests {
     func everyConditionIsReadableOnALaptop() {
         let conditions = SystemPowerConditionReader().readPowerConditions()
         #expect(conditions.batteryPercent.map { (0...100).contains($0) } == true)
-        #expect(conditions.closedLidCausesSleep != nil)
         #expect(conditions.thermalPressureLevel != nil)
         #expect(PmsetSleepControl().isSleepDisabled != nil)
     }

@@ -75,7 +75,7 @@ struct MenuBarPanelTests {
         await finishPendingTasks()
     }
 
-    @Test func panelSnapshots() async throws {
+    @Test(.savesPicturesOnly) func panelSnapshots() async throws {
         try await savePanelSnapshot("off") { _, _ in }
         try await savePanelSnapshot("on-indefinitely") { model, _ in model.turnOn() }
         try await savePanelSnapshot("on-until-custom-time") { model, _ in model.turnOnUntilCustomEnd() }
@@ -92,7 +92,7 @@ struct MenuBarPanelTests {
             helper.approval = .needed
             model.turnOn()
         }
-        try await savePanelSnapshot("error") { model, _ in model.errorMessage = "백그라운드 도우미에 연결할 수 없습니다." }
+        try await savePanelSnapshot("error") { model, _ in model.errorMessage = HelperConnectionError.notConnected.localizedDescription }
         try await savePanelSnapshot("many-durations") { model, _ in
             model.changeSettings { $0.panelDurations += [.minutes(90), .untilClockTime(ClockTime(hour: 10, minute: 0))] }
             model.turnOn(for: .minutes(90))

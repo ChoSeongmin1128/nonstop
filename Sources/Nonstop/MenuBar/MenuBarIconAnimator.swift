@@ -9,36 +9,38 @@ final class MenuBarIconAnimator {
         var offStateStyle = OffStateIconStyle.slashed
     }
 
-    private let showImage: (NSImage) -> Void
+    private let showImage: (_ image: NSImage, _ isMoving: Bool) -> Void
     private var iconState = IconState()
     private var motion = MenuBarIconMotion(isOn: false)
     private var gapLoopImages = [NSImage?](repeating: nil, count: MenuBarIconMotion.framesPerGapLoop)
     private var frameTimer: Timer?
 
-    var isDisplayAsleep = false { didSet { startOrStopFrameTimer() } }
+    var isIconHidden = false { didSet { startOrStopFrameTimer() } }
     var isFrameTimerRunning: Bool { frameTimer != nil }
 
-    init(showImage: @escaping (NSImage) -> Void) {
+    init(showImage: @escaping (_ image: NSImage, _ isMoving: Bool) -> Void) {
         self.showImage = showImage
-        showImage(currentImage())
+        showImage(currentImage(), isMoving)
     }
 
     func show(_ newState: IconState) {
         guard newState != iconState else { return }
         iconState = newState
         if iconState.isAnimated { motion.startTransition(toOn: iconState.isOn) } else { motion = MenuBarIconMotion(isOn: iconState.isOn) }
-        showImage(currentImage())
+        showImage(currentImage(), isMoving)
         startOrStopFrameTimer()
     }
 
     func showNextFrame() {
         motion.advanceOneFrame()
-        showImage(currentImage())
+        showImage(currentImage(), isMoving)
         startOrStopFrameTimer()
     }
 
+    private var isMoving: Bool { iconState.isAnimated && !motion.isAtRest }
+
     private func startOrStopFrameTimer() {
-        let needsFrames = iconState.isAnimated && !motion.isAtRest && !isDisplayAsleep
+        let needsFrames = isMoving && !isIconHidden
         if !needsFrames {
             frameTimer?.invalidate()
             frameTimer = nil
@@ -53,8 +55,7 @@ final class MenuBarIconAnimator {
     }
 
     private func currentImage() -> NSImage {
-        let isGapVisible = iconState.isAnimated && !motion.isAtRest
-        guard isGapVisible, motion.isLoopingWhileOn else { return image(gapPosition: isGapVisible ? motion.gapPosition : nil) }
+        guard isMoving, motion.isLoopingWhileOn else { return image(gapPosition: isMoving ? motion.gapPosition : nil) }
         if let image = gapLoopImages[motion.gapFrameIndex] { return image }
         let image = image(gapPosition: motion.gapPosition)
         gapLoopImages[motion.gapFrameIndex] = image

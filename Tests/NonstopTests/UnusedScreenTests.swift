@@ -71,6 +71,9 @@ private extension ScreenPlan {
 private final class FakeScreenControl: ScreenControl {
     var hasExternalDisplay = true
     var timeSinceLastKeyPress: TimeInterval = 100_000
+    var timeSinceLastInput: TimeInterval = 100_000
+    var areDisplaysAsleep = false
+    var isScreenLocked = false
     var areDisplaysKeptOnByAnotherApp = false
     var areDisplaysKeptOn = false
     var useMouse: (@MainActor () -> Void)?
@@ -84,7 +87,12 @@ private final class FakeScreenControl: ScreenControl {
     func restoreDisplays() { actions.append("restore") }
     func waitUntilDisplaysAreRestored() async {}
     func restoreLeftoverBrightness() { actions.append("leftover") }
-    func lockScreen() { actions.append("lock") }
+    var canLock = true
+
+    func lockScreen() -> Bool {
+        actions.append("lock")
+        return canLock
+    }
 }
 
 @MainActor
@@ -136,15 +144,119 @@ struct UnusedScreenControllerTests {
         #expect(screenControl.actions == ["black"])
     }
 
-    @Test func turningOffOrMovingTheLidBringsTheScreenBack() {
+    @Test func movingTheLidBringsTheScreenBack() {
         pass(minutes: 10)
         change { $0.isLidClosed = true }
         #expect(screenControl.actions == ["black", "restore"])
-        pass(minutes: 10)
         change { $0.isNonstopOn = false; $0.isLidClosed = true }
-        #expect(screenControl.actions == ["black", "restore", "black", "restore"])
         #expect(!screenControl.areDisplaysKeptOn)
         #expect(screenControl.useMouse == nil)
+    }
+
+    private func turnOffWhileDark() {
+        pass(minutes: 10)
+        change { $0.isNonstopOn = false }
+        pass(minutes: 60)
+        #expect(screenControl.actions == ["black"])
+        // 화면을 끄고 잠그는 것은 macOS에 맡김
+        #expect(!screenControl.areDisplaysKeptOn)
+    }
+
+    @Test func turningOffWhileDarkStaysDarkUntilTheMouseMoves() {
+        turnOffWhileDark()
+        screenControl.useMouse?()
+        pass(minutes: 60)
+        #expect(screenControl.actions == ["black", "restore"])
+        #expect(screenControl.useMouse == nil)
+    }
+
+    @Test func turningOffWhileDarkStaysDarkUntilAnyInputEvenIfLocked() {
+        turnOffWhileDark()
+        screenControl.isScreenLocked = true
+        screenControl.timeSinceLastInput = 0
+        pass(minutes: 0)
+        #expect(screenControl.actions == ["black", "restore"])
+        pass(minutes: 60)
+        #expect(screenControl.actions == ["black", "restore"])
+    }
+
+    @Test func inputMadeByAnAgentBeforeTurningOffDoesNotBrightenTheScreen() {
+        pass(minutes: 10)
+        screenControl.timeSinceLastInput = 0.5
+        pass(minutes: 0)
+        change { $0.isNonstopOn = false }
+        screenControl.timeSinceLastInput = 60.5
+        pass(minutes: 1)
+        #expect(screenControl.actions == ["black"])
+    }
+
+    @Test func turningOffWithTheShortcutWhileDarkBringsTheScreenBack() {
+        pass(minutes: 10)
+        screenControl.timeSinceLastKeyPress = 0
+        change { $0.isNonstopOn = false }
+        #expect(screenControl.actions == ["black", "restore"])
+    }
+
+    @Test func turningOffWhileBrightStaysBright() {
+        pass(minutes: 9)
+        change { $0.isNonstopOn = false }
+        pass(minutes: 60)
+        #expect(screenControl.actions.isEmpty)
+    }
+
+    @Test func turningOnAgainByItselfStaysDark() {
+        turnOffWhileDark()
+        change { _ in }
+        pass(minutes: 60)
+        #expect(screenControl.actions == ["black"])
+        #expect(screenControl.areDisplaysKeptOn)
+        screenControl.useMouse?()
+        #expect(screenControl.actions == ["black", "restore"])
+    }
+
+    @Test func turningOffDuringAnAgentRequestGoesDarkAfterIt() {
+        pass(minutes: 10)
+        change { $0.isRequestedByAgent = true }
+        change { $0.isRequestedByAgent = true; $0.isNonstopOn = false }
+        #expect(screenControl.actions == ["black", "wake", "restore"])
+        change { $0.isNonstopOn = false }
+        #expect(screenControl.actions == ["black", "wake", "restore", "black"])
+    }
+
+    @Test func brightnessIsRestoredOnlyAfterSleepingDisplaysWake() {
+        turnOffWhileDark()
+        screenControl.areDisplaysAsleep = true
+        screenControl.timeSinceLastInput = 0
+        screenControl.timeSinceLastKeyPress = 0
+        pass(minutes: 0)
+        #expect(screenControl.actions == ["black"])
+        screenControl.areDisplaysAsleep = false
+        pass(minutes: 0)
+        #expect(screenControl.actions == ["black", "restore"])
+        controller.displaysDidWake()
+        #expect(screenControl.actions == ["black", "restore", "leftover"])
+    }
+
+    @Test func wakingTheDisplaysWithoutInputBringsTheScreenBack() {
+        turnOffWhileDark()
+        controller.displaysDidWake()
+        #expect(screenControl.actions == ["black", "restore"])
+    }
+
+    @Test func mouseBringsTheScreenBackWhileLockedAndOn() {
+        pass(minutes: 10)
+        screenControl.isScreenLocked = true
+        pass(minutes: 10)
+        #expect(screenControl.actions == ["black"])
+        screenControl.timeSinceLastInput = 0
+        pass(minutes: 1)
+        #expect(screenControl.actions == ["black", "restore"])
+    }
+
+    @Test func quittingWhileKeptDarkBringsTheScreenBack() async {
+        turnOffWhileDark()
+        await controller.restoreBeforeQuitting()
+        #expect(screenControl.actions == ["black", "restore"])
     }
 
     @Test func screenLocksOnceUntilTheMacIsUsedAgain() {
@@ -156,6 +268,42 @@ struct UnusedScreenControllerTests {
         screenControl.useMouse?()
         pass(minutes: 25)
         #expect(screenControl.actions == ["black", "lock", "restore", "black", "lock"])
+    }
+
+    @Test func screenLocksAgainAfterReturningWithOnlyTheKeyboard() {
+        change { $0.unusedScreen.minutesFromDarkUntilLock = 15 }
+        pass(minutes: 25)
+        screenControl.timeSinceLastKeyPress = 0
+        pass(minutes: 0)
+        for extraSeconds in [0.0, 0.2, -0.2] {
+            screenControl.timeSinceLastKeyPress = 25 * 60 + extraSeconds
+            pass(minutes: extraSeconds == 0 ? 25 : 0)
+        }
+        #expect(screenControl.actions == ["black", "lock", "restore", "black", "lock"])
+    }
+
+    @Test func failingToLockIsReported() {
+        var failureCount = 0
+        controller.onLockFailure = { failureCount += 1 }
+        change { $0.unusedScreen.minutesFromDarkUntilLock = 15 }
+        screenControl.canLock = false
+        pass(minutes: 25)
+        pass(minutes: 1)
+        #expect(failureCount == 1)
+    }
+
+    @Test func hiddenDisplaysAreReportedOnlyWhenThatChanges() {
+        var reports: [Bool] = []
+        controller.onDisplaysHiddenChange = { reports.append($0) }
+        pass(minutes: 10)
+        pass(minutes: 10)
+        screenControl.useMouse?()
+        #expect(reports == [true, false])
+        change { $0.isLidClosed = true }
+        #expect(reports == [true, false])
+        screenControl.hasExternalDisplay = false
+        controller.displaysDidChange()
+        #expect(reports == [true, false, true])
     }
 
     @Test func openingTheLidLocksOnlyWhenChosen() {
@@ -189,11 +337,20 @@ struct UnusedScreenControllerTests {
     }
 
     @Test func quittingBringsTheScreenBack() async {
-        await controller.restoreBeforeQuitting()
-        #expect(screenControl.actions.isEmpty)
         pass(minutes: 10)
         await controller.restoreBeforeQuitting()
+        change { $0.isNonstopOn = true }
+        controller.displaysDidChange()
         #expect(screenControl.actions == ["black", "restore"])
+    }
+}
+
+struct ExternalDisplayTests {
+    // 모니터 두 대를 빼고 덮은 맥에서 읽은 값. 이 화면을 모니터로 보면 가방 안에서도 과열로 꺼지지 않음
+    @Test func placeholderDisplayOfAClosedMacIsNotAnExternalDisplay() {
+        #expect(!OnlineDisplays.isExternal(isBuiltIn: false, vendorNumber: 1_970_170_734, modelNumber: 1_986_622_068))
+        #expect(OnlineDisplays.isExternal(isBuiltIn: false, vendorNumber: 19_501, modelNumber: 1))
+        #expect(!OnlineDisplays.isExternal(isBuiltIn: true, vendorNumber: 1552, modelNumber: 1))
     }
 }
 
@@ -212,13 +369,24 @@ struct MonitorBrightnessTests {
     }
 
     @Test func brightnessSurvivesACrashUntilItIsRestored() {
-        let file = BrightnessFile(url: .temporaryDirectory.appending(path: "nonstop-\(UUID().uuidString)/brightness.json"))
+        let file = BrightnessFile(url: makeTemporaryTestFolder().appending(path: "brightness.json"))
         #expect(file.load().isEmpty)
-        let saved = BrightnessBeforeDarkening(builtInDisplay: 0.6, externalMonitors: ["sotsu": 65])
-        file.save(saved)
+        let saved = BrightnessBeforeDarkening(builtInDisplay: 0.6, externalMonitors: ["sotsu": 65], turnedOffMonitors: ["sotsu"])
+        #expect(file.save(saved))
         #expect(file.load() == saved)
         file.save(BrightnessBeforeDarkening())
         #expect(!FileManager.default.fileExists(atPath: file.url.path))
+    }
+
+    @Test func brightnessSavedByAnEarlierVersionIsStillReadable() throws {
+        let file = BrightnessFile(url: makeTemporaryTestFolder().appending(path: "brightness.json"))
+        try FileManager.default.createDirectory(at: file.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"externalMonitors":{"sotsu":65}}"#.utf8).write(to: file.url)
+        #expect(file.load() == BrightnessBeforeDarkening(externalMonitors: ["sotsu": 65]))
+    }
+
+    @Test func failingToSaveIsReported() {
+        #expect(!BrightnessFile(url: URL(filePath: "/dev/null/brightness.json")).save(BrightnessBeforeDarkening(builtInDisplay: 0.5)))
     }
 
     @Test func privateFunctionsExistOnThisSystem() {

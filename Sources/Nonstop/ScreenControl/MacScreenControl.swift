@@ -7,6 +7,9 @@ import os
 final class MacScreenControl: ScreenControl {
     private static let logger = Logger(subsystem: NonstopBundleIdentifier.app, category: "MacScreenControl")
 
+    // CGEventTypes.h의 kCGAnyInputEventType
+    private static let anyInput = CGEventType(rawValue: ~0)!
+
     private let mouseMonitor = RealMouseMonitor()
     private let backlightController = BacklightController()
     private var keepDisplaysOnAssertion: IOPMAssertionID?
@@ -14,11 +17,21 @@ final class MacScreenControl: ScreenControl {
     // 지난번에 되돌리지 못하고 끝난 밝기를 되돌림
     init() { restoreLeftoverBrightness() }
 
-    var hasExternalDisplay: Bool { OnlineDisplays.all().contains { CGDisplayIsBuiltin($0) == 0 } }
+    var hasExternalDisplay: Bool { OnlineDisplays.hasExternalDisplay }
 
     var timeSinceLastKeyPress: TimeInterval {
         [CGEventType.keyDown, .flagsChanged].map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min()!
     }
+
+    var timeSinceLastInput: TimeInterval { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: Self.anyInput) }
+
+    var areDisplaysAsleep: Bool {
+        let displays = OnlineDisplays.all()
+        return !displays.isEmpty && displays.allSatisfy { CGDisplayIsAsleep($0) != 0 }
+    }
+
+    // CGSession.h에 없는 키이고, 잠기지 않았으면 값이 없음
+    var isScreenLocked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
 
     var areDisplaysKeptOnByAnotherApp: Bool {
         var assertionsByProcess: Unmanaged<CFDictionary>?
@@ -53,7 +66,7 @@ final class MacScreenControl: ScreenControl {
 
     // 감마를 0으로 하면 사람에게는 검게 보이지만 화면 캡처는 그대로임. 앱이 끝나면 macOS가 감마를 되돌림
     func darkenDisplays(_ darkening: UnusedScreenSettings.Darkening) {
-        Self.logger.notice("화면을 어둡게 함: \(darkening.rawValue)")
+        Self.logger.notice("화면을 어둡게 함: \(darkening.rawValue, privacy: .public)")
         for display in OnlineDisplays.all() { CGSetDisplayTransferByFormula(display, 0, 0, 1, 0, 0, 1, 0, 0, 1) }
         backlightController.darken(darkening)
     }
@@ -68,9 +81,13 @@ final class MacScreenControl: ScreenControl {
 
     func restoreLeftoverBrightness() { backlightController.restore() }
 
-    func lockScreen() {
-        guard let lockScreenImmediately = PrivateFrameworkFunction.lockScreenImmediately else { return Self.logger.error("화면을 잠글 수 없음") }
+    func lockScreen() -> Bool {
+        guard let lockScreenImmediately = PrivateFrameworkFunction.lockScreenImmediately else {
+            Self.logger.error("화면을 잠그는 함수가 없음")
+            return false
+        }
         let result = lockScreenImmediately()
         if result != 0 { Self.logger.error("화면 잠금 실패 \(result)") }
+        return result == 0
     }
 }

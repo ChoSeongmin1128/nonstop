@@ -40,15 +40,20 @@ struct MenuBarPanelView: View {
         }
         .disabled(model.isOffDueToLowBattery)
         separator
-        Button("설정…", action: openSettings)
-            .keyboardShortcut(",")
-            .frame(maxWidth: .infinity, alignment: .trailing)
+        HStack {
+            if let version = model.appUpdate.versionReadyToInstall {
+                ProminentGreenButton(title: String(localized: "\(version) 업데이트"), action: model.appUpdate.startInstalling)
+                    .disabled(!model.staysAwakeWhileRelaunching)
+            }
+            Spacer()
+            Button("설정…", action: openSettings).keyboardShortcut(",")
+        }
             .padding(EdgeInsets(top: 7, leading: 12, bottom: 9, trailing: 12))
     }
 
     private var separator: some View { Divider().padding(.horizontal, LayoutMetrics.inset) }
 
     private var statusText: String {
-        model.isShowingApprovalGuide ? "권한 필요" : model.status.summaryText(lowBatteryCutoff: model.settings.lowBatteryCutoff, now: .now)
+        model.isShowingApprovalGuide ? String(localized: "권한 필요") : model.status.summaryText(lowBatteryCutoff: model.settings.lowBatteryCutoff, now: .now)
     }
 }

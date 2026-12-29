@@ -49,7 +49,7 @@ struct OnOffShortcutTests {
         try registrar.replaceRegisteredShortcut(with: nil)
     }
 
-    @Test func onOffShortcutRowSnapshot() throws {
+    @Test(.savesPicturesOnly) func onOffShortcutRowSnapshot() throws {
         let withShortcut = makeModelWithTemporarySettings()
         withShortcut.changeSettings { $0.onOffShortcut = GlobalShortcut(virtualKeyCode: UInt16(kVK_ANSI_A), modifiers: [.control, .option]) }
         let recording = makeModelWithTemporarySettings()

@@ -7,7 +7,7 @@ struct EndTimeSlider: View {
     private static let barHeight: CGFloat = 30
     private static let markLabelHeight: CGFloat = 15
     private static let hiddenLabelEdgeWidth: CGFloat = 32
-    private static let midnightLabelEdgeWidth: CGFloat = 10
+    private static let minimumMidnightLabelEdgeWidth: CGFloat = 10
 
     let scale: EndTimeScale
     let endDate: Date
@@ -57,6 +57,7 @@ struct EndTimeSlider: View {
     @ViewBuilder private func markLabel(_ mark: EndTimeScale.Mark, width: CGFloat) -> some View {
         let markX = x(of: mark.date, width: width)
         let isTooCloseToEdge = markX < Self.hiddenLabelEdgeWidth || markX > width - Self.hiddenLabelEdgeWidth / 2
+        let edgeWidth = max(Self.minimumMidnightLabelEdgeWidth, mark.isMidnight ? Self.boldLabelWidth(mark.label) / 2 : 0)
         if mark.isMidnight || !isTooCloseToEdge {
             Button(mark.label) { onFinish(mark.date) }
                 .buttonStyle(.plain)
@@ -65,8 +66,13 @@ struct EndTimeSlider: View {
                 .fontWeight(mark.isMidnight ? .bold : .regular)
                 .foregroundStyle(mark.isMidnight ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.readableSecondaryText))
                 .fixedSize()
-                .position(x: min(max(markX, Self.midnightLabelEdgeWidth), width - Self.midnightLabelEdgeWidth), y: Self.barHeight + Self.markLabelHeight / 2)
+                .position(x: min(max(markX, edgeWidth), width - edgeWidth), y: Self.barHeight + Self.markLabelHeight / 2)
         }
+    }
+
+    private static func boldLabelWidth(_ label: String) -> CGFloat {
+        let size = NSFont.preferredFont(forTextStyle: .subheadline).pointSize
+        return (label as NSString).size(withAttributes: [.font: NSFont.boldSystemFont(ofSize: size)]).width
     }
 
     private func x(of date: Date, width: CGFloat) -> CGFloat {

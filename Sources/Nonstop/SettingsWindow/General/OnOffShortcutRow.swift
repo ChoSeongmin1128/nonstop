@@ -19,15 +19,15 @@ struct OnOffShortcutRow: View {
                 }
             }
         } label: {
-            SettingLabel(title: "켜기/끄기", caption: rejectedShortcutCaption)
+            SettingLabel(title: String(localized: "켜기/끄기"), caption: rejectedShortcutCaption)
         }
         .onDisappear(perform: stopRecording)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stopRecording() }
     }
 
     private var recordButtonTitle: String {
-        if model.isRecordingOnOffShortcut { return "지금 키 입력" }
-        return model.settings.onOffShortcut?.displayText ?? "키보드 단축키 추가"
+        if model.isRecordingOnOffShortcut { return String(localized: "지금 키 입력") }
+        return model.settings.onOffShortcut?.displayText ?? String(localized: "키보드 단축키 추가")
     }
 
     private func startRecording() {
@@ -55,7 +55,7 @@ struct OnOffShortcutRow: View {
         case .needsModifier:
             break
         case .usedBySystem:
-            rejectedShortcutCaption = "다른 동작에 사용되는 단축키"
+            rejectedShortcutCaption = String(localized: "다른 동작에 사용되는 단축키")
             stopRecording()
         case .shortcut(let shortcut):
             model.changeSettings { $0.onOffShortcut = shortcut }

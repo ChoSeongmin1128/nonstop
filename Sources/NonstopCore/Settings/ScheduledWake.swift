@@ -13,12 +13,12 @@ public struct ScheduledWake: Codable, Identifiable, Hashable, Sendable {
         self.isEnabled = isEnabled
     }
 
-    public var weekdaysText: String {
+    public func weekdaysText(locale: Locale = .current) -> String {
         switch weekdays {
-        case Set(Weekday.allCases): "매일"
-        case Weekday.workdays: "평일"
-        case Weekday.weekend: "주말"
-        default: Weekday.allCases.filter(weekdays.contains).map(\.shortTitle).joined(separator: ", ")
+        case Set(Weekday.allCases): String(localized: "매일")
+        case Weekday.workdays: String(localized: "평일")
+        case Weekday.weekend: String(localized: "주말")
+        default: Weekday.allCases.filter(weekdays.contains).map { $0.shortName(locale: locale) }.listText
         }
     }
 }

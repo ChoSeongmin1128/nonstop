@@ -14,7 +14,7 @@ struct KeepAwakeScenario {
         conditions.isPowerAdapterConnected = isPowerAdapterConnected
         conditions.batteryPercent = batteryPercent
         conditions.isLidClosed = false
-        conditions.closedLidCausesSleep = true
+        conditions.hasExternalDisplay = false
         conditions.thermalPressureLevel = 0
         if attachesApp { machine.attachApp(settings: settings) }
         decision = machine.decide(under: conditions, now: now, calendar: seoul)

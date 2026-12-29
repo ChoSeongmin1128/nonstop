@@ -118,13 +118,30 @@ struct AutomaticOffDecisionTests {
         #expect(scenario.status.automaticOffReason == nil)
     }
 
+    @Test(arguments: [true, nil] as [Bool?])
+    func overheatingTurnsOffOnlyWithoutAnExternalDisplay(hasExternalDisplay: Bool?) throws {
+        var scenario = KeepAwakeScenario(isPowerAdapterConnected: true)
+        try scenario.send(.turnOn(.indefinite))
+        scenario.changeConditions { $0.isLidClosed = true; $0.hasExternalDisplay = hasExternalDisplay; $0.thermalPressureLevel = 4 }
+        #expect(scenario.isOn)
+        scenario.changeConditions { $0.hasExternalDisplay = false }
+        #expect(scenario.status.automaticOffReason == .overheated)
+    }
+
     @Test func unreadableThermalPressureTurnsOffOnlyWithTheLidClosed() throws {
         var scenario = KeepAwakeScenario()
         try scenario.send(.turnOn(.indefinite))
         scenario.changeConditions { $0.thermalPressureLevel = nil }
         #expect(scenario.isOn)
-        scenario.changeConditions { $0.isLidClosed = nil }
+        scenario.changeConditions { $0.isLidClosed = true }
         #expect(!scenario.isOn)
+    }
+
+    @Test func overheatingDoesNotTurnOffAMacWithoutALid() throws {
+        var scenario = KeepAwakeScenario(isPowerAdapterConnected: true, batteryPercent: nil)
+        try scenario.send(.turnOn(.indefinite))
+        scenario.changeConditions { $0.isLidClosed = nil; $0.hasExternalDisplay = false; $0.thermalPressureLevel = 4 }
+        #expect(scenario.isOn)
     }
 
     @Test func overheatingIsIgnoredWhenDisabled() throws {

@@ -12,9 +12,9 @@ struct KeepAwakeDurationTests {
 
     @Test func endTextNamesTheDay() {
         let now = december2026(28, 18, 0)
-        #expect(EndTimeText.dayAndTime(december2026(28, 20, 0), now: now, calendar: seoul, locale: koreanLocale) == "오늘 오후 8:00까지")
-        #expect(EndTimeText.dayAndTime(december2026(29, 10, 0), now: now, calendar: seoul, locale: koreanLocale) == "내일 오전 10:00까지")
-        #expect(EndTimeText.dayAndTime(december2026(31, 10, 0), now: now, calendar: seoul, locale: koreanLocale) == "12월 31일 오전 10:00까지")
+        #expect(EndTimeText.dayAndTime(december2026(28, 20, 0), now: now, calendar: seoul, locale: koreanLocale) == "오늘 오후 8:00")
+        #expect(EndTimeText.dayAndTime(december2026(29, 10, 0), now: now, calendar: seoul, locale: koreanLocale) == "내일 오전 10:00")
+        #expect(EndTimeText.dayAndTime(december2026(31, 10, 0), now: now, calendar: seoul, locale: koreanLocale) == "12월 31일 오전 10:00")
     }
 
     @Test func timeFollowsTheClockStyleOfTheLocale() {
@@ -23,8 +23,8 @@ struct KeepAwakeDurationTests {
     }
 
     @Test func titles() {
-        #expect(KeepAwakeDuration.minutes(120).title() == "2시간")
-        #expect(KeepAwakeDuration.minutes(90).title() == "1시간 30분")
-        #expect(KeepAwakeDuration.minutes(30).title() == "30분")
+        #expect(KeepAwakeDuration.minutes(120).title(locale: koreanLocale) == "2시간")
+        #expect(KeepAwakeDuration.minutes(90).title(locale: koreanLocale) == "1시간 30분")
+        #expect(KeepAwakeDuration.minutes(30).title(locale: koreanLocale) == "30분")
     }
 }

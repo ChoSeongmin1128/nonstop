@@ -11,12 +11,16 @@ final class ApprovalGuideRowPointing {
     private(set) var isRowMoved = false
     @ObservationIgnored var settingsWindow: SystemSettingsWindow?
     @ObservationIgnored private let timeToReachRow: Duration
+    @ObservationIgnored private let isPositionKnown: Bool
     @ObservationIgnored private var startInstant = ContinuousClock.now
     @ObservationIgnored private var mouseMonitor: Any?
 
-    init(timeToReachRow: Duration = defaultTimeToReachRow) { self.timeToReachRow = timeToReachRow }
+    init(timeToReachRow: Duration = defaultTimeToReachRow, version: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion) {
+        self.timeToReachRow = timeToReachRow
+        isPositionKnown = BackgroundActivitySettingsRow.isPositionMeasured(on: version)
+    }
 
-    var canPointAtRow: Bool { !isRowMoved && ContinuousClock.now - startInstant >= timeToReachRow }
+    var canPointAtRow: Bool { isPositionKnown && !isRowMoved && ContinuousClock.now - startInstant >= timeToReachRow }
 
     func start() {
         isRowMoved = false

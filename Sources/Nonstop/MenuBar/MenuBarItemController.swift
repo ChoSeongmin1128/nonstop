@@ -22,14 +22,21 @@ final class MenuBarItemController: NSObject {
         onSystemSettingsClosed: { [model] in model.closeApprovalGuide() }
     )
 
+    var areDisplaysHidden = false { didSet { iconController?.areDisplaysHidden = areDisplaysHidden } }
+
     init(model: AppModel, openSettings: @escaping () -> Void) {
         self.model = model
         self.openSettings = openSettings
         super.init()
         statusItem.autosaveName = "Nonstop"
-        statusItem.expandedInterfaceDelegate = self
+        if #available(macOS 27, *) {
+            statusItem.expandedInterfaceDelegate = self
+        } else {
+            statusItem.button?.target = self
+            statusItem.button?.action = #selector(itemWasClickedBeforeMacOS27)
+        }
         iconController = statusItem.button.map { MenuBarIconController(button: $0, model: model) }
-        // 시스템은 닫혀 있을 때의 왼쪽 클릭만 expandedInterfaceDelegate로 알려 줌
+        // macOS 27은 닫혀 있을 때의 왼쪽 클릭만 expandedInterfaceDelegate로 알려 줌
         itemPressMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             guard let self, event.window === statusItem.button?.window else { return event }
             if event.type == .leftMouseDown {
@@ -70,7 +77,31 @@ final class MenuBarItemController: NSObject {
 
     private func closePanel() {
         panelController.close()
-        statusItem.expandedInterfaceSession?.cancel()
+        if #available(macOS 27, *) { statusItem.expandedInterfaceSession?.cancel() } else { statusItem.button?.highlight(false) }
+    }
+
+    // 돌려주는 값은 이 클릭으로 패널이 열렸는지임
+    @discardableResult
+    private func respondToItemClick() -> Bool {
+        if NSApp.currentEvent?.modifierFlags.contains(.control) == true {
+            toggleWithoutPanel()
+        } else if panelController.isOpen {
+            dismissPanel()
+        } else if !panelController.hasClosedWithCurrentClick {
+            openPanel()
+        }
+        return panelController.isOpen
+    }
+
+    // 누르는 동안의 강조는 macOS가 손을 뗄 때 지우므로, 그다음 차례에 다시 켬
+    @objc private func itemWasClickedBeforeMacOS27() {
+        guard respondToItemClick() else { return }
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.panelController.isOpen else { return }
+                self.statusItem.button?.highlight(true)
+            }
+        }
     }
 
     private func openApprovalSettings() {
@@ -82,18 +113,10 @@ final class MenuBarItemController: NSObject {
     }
 }
 
+@available(macOS 27, *)
 extension MenuBarItemController: @MainActor NSStatusItemExpandedInterfaceDelegate {
     func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
-        if NSApp.currentEvent?.modifierFlags.contains(.control) == true {
-            session.cancel()
-            toggleWithoutPanel()
-        } else if panelController.hasClosedWithCurrentClick {
-            session.cancel()
-        } else if panelController.isOpen {
-            dismissPanel()
-        } else {
-            openPanel()
-        }
+        if !respondToItemClick() { session.cancel() }
     }
 
     func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {

@@ -8,23 +8,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settingsWindowController = SettingsWindowController(model: model, wifiNetworkAccess: wifiNetworkAccess)
     private var menuBarItemController: MenuBarItemController?
     private var onOffShortcutController: OnOffShortcutController?
-    private let unusedScreenController = UnusedScreenController(screenControl: MacScreenControl())
+    private let screenControl = MacScreenControl()
+    private lazy var unusedScreenController = UnusedScreenController(screenControl: screenControl)
+
+    private lazy var appSlowdownController = AppSlowdownController(appUsageList: model.appUsageList) { [model] in model.reportSlowedProcesses($0, onFinish: $1) }
+
+    private lazy var sparkleUpdater = SparkleUpdater(appUpdate: model.appUpdate) { [model] in model.saveStateBeforeRelaunching() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = AppMainMenu.make(openSettingsTarget: self, openSettingsAction: #selector(openSettings))
         menuBarItemController = MenuBarItemController(model: model) { [weak self] in self?.openSettings() }
         onOffShortcutController = OnOffShortcutController(model: model) { [weak self] in self?.menuBarItemController?.toggleWithoutPanel() }
+        unusedScreenController.onLockFailure = { [model] in model.showScreenLockFailure() }
+        unusedScreenController.onDisplaysHiddenChange = { [weak self] in self?.menuBarItemController?.areDisplaysHidden = $0 }
         unusedScreenController.startFollowing(model)
+        appSlowdownController.startFollowing(model)
+        model.reportExternalDisplay(isConnected: screenControl.hasExternalDisplay)
         NotificationCenter.default.addObserver(self, selector: #selector(displaysDidChange), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displaysDidWake), name: NSWorkspace.screensDidWakeNotification, object: nil)
         reportConnectedWiFiChanges()
         model.keepAttachedToHelper()
+        sparkleUpdater.start()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard model.status.isOn else { return .terminateNow }
+        // 입력하던 칸의 값을 저장하게 함
+        sender.windows.forEach { $0.makeFirstResponder(nil) }
+        appSlowdownController.restoreBeforeQuitting()
         Task {
             await unusedScreenController.restoreBeforeQuitting()
-            await model.turnOffBeforeQuitting()
+            if model.status.isOn { await model.turnOffBeforeQuitting() }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -36,7 +49,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() { settingsWindowController.show() }
-    @objc private func displaysDidChange() { unusedScreenController.displaysDidChange() }
+
+    @objc private func displaysDidChange() {
+        unusedScreenController.displaysDidChange()
+        model.reportExternalDisplay(isConnected: screenControl.hasExternalDisplay)
+    }
+
+    @objc private func displaysDidWake() { unusedScreenController.displaysDidWake() }
 
     private func reportConnectedWiFiChanges() {
         Task { [model, wifiNetworkAccess] in
