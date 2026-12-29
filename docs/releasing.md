@@ -36,10 +36,12 @@ swift build -c release --scratch-path .work/cache/swift-release
 
 ```bash
 (umask 077; openssl rand -base64 32 > .work/throwaway.key)
-.work/cache/swift-release/artifacts/sparkle/Sparkle/bin/sign_update --ed-key-file .work/throwaway.key README.md
+echo test > .work/throwaway.txt
+.work/cache/swift-release/artifacts/sparkle/Sparkle/bin/sign_update --ed-key-file .work/throwaway.key .work/throwaway.txt
 ```
 
 - 위는 서명 명령의 예임. 확인할 명령에 `.work/throwaway.key`를 대신 넣음
+- `sign_update`는 `.md`와 `.xml` 파일 안에 서명을 적어 넣으므로 저장소의 파일을 주지 않음
 - 키체인에서 읽는 명령은 `generate_keys --account <버릴 계정 이름>`으로 만든 키로 봄
 - 실제 키가 화면이나 기록에 한 번이라도 나왔으면 그 키는 버리고 새로 만듦
 
