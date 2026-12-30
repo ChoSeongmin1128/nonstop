@@ -1,6 +1,7 @@
 public struct NonstopSettings: Codable, Hashable, Sendable {
     public var lowBatteryCutoff = LowBatteryCutoff()
     public var turnsOffWhenOverheated = true
+    public var turningBackOnAfterCooling = TurningBackOnAfterCooling.always
     public var turnsOffWhenLowPowerModeTurnsOn = false
     public var screenMode = ScreenMode.darkenWhenUnused
     public var unusedScreen = UnusedScreenSettings()
@@ -30,7 +31,7 @@ public struct NonstopSettings: Codable, Hashable, Sendable {
 // 새 버전에서 추가된 항목이 없는 옛 설정 파일도 읽도록, 빠진 항목은 기본값으로 채움
 extension NonstopSettings {
     enum CodingKeys: String, CodingKey {
-        case lowBatteryCutoff, turnsOffWhenOverheated, turnsOffWhenLowPowerModeTurnsOn, screenMode, unusedScreen, locksWhenLidOpens, panelDurations
+        case lowBatteryCutoff, turnsOffWhenOverheated, turningBackOnAfterCooling, turnsOffWhenLowPowerModeTurnsOn, screenMode, unusedScreen, locksWhenLidOpens, panelDurations
         case slowsAppsToSaveBattery, neverSlowsAppChosenByUser
         case turnsOnWhenPowerAdapterConnects, wifiAutoOnRules, scheduledWakes, durationAfterScheduledWake, historyRetention
         case animatesMenuBarIcon, offStateIconStyle, onOffShortcut
@@ -44,6 +45,7 @@ extension NonstopSettings {
         }
         try replaceDefault(\.lowBatteryCutoff, with: .lowBatteryCutoff)
         try replaceDefault(\.turnsOffWhenOverheated, with: .turnsOffWhenOverheated)
+        try replaceDefault(\.turningBackOnAfterCooling, with: .turningBackOnAfterCooling)
         try replaceDefault(\.turnsOffWhenLowPowerModeTurnsOn, with: .turnsOffWhenLowPowerModeTurnsOn)
         try replaceDefault(\.screenMode, with: .screenMode)
         try replaceDefault(\.unusedScreen, with: .unusedScreen)

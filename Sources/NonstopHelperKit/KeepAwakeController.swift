@@ -146,8 +146,9 @@ public final class KeepAwakeController {
         let decision = stateMachine.decide(under: readPowerConditions(), now: now(), calendar: calendar())
         let newStatus = statusAfterChangingSleepSetting(decision.status)
         // 배터리로 덮인 채 예약으로 깨면 macOS가 곧 다시 잠들게 하므로 사용자가 쓰는 중임을 알림
-        if newStatus.isOn, !status.isOn, decision.hasJustWokenOnSchedule { wakeControl.reportUserActivity() }
-        reserveWakes(at: Set(decision.upcomingWakes.map(\.date)))
+        if newStatus.isOn, !status.isOn, decision.hasJustWokenOnSchedule || decision.coolingCheckResult == .cooledDown { wakeControl.reportUserActivity() }
+        if decision.coolingCheckResult == .stillOverheated { startLidClosedSleepDelay() }
+        reserveWakes(at: decision.wakeDates)
         let onOffChange = HistoryEntry.Event.onOffChange(from: status, to: newStatus).map { HistoryEntry(date: now(), event: $0) }
         recordHistory(decision.scheduledWakeResults + [onOffChange].compactMap(\.self))
         scheduleNextDecision(at: decision.nextDecisionDate, checksSleepSetting: decision.status.isOn || sleepDisabledKeeper.isTurnedOnByNonstop)

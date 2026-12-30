@@ -36,6 +36,10 @@ final class NonstopInUse {
     var isShownAsOn: Bool { model.status.isOn }
     var shownEndDate: Date? { model.status.isOn ? model.status.lastEndingReason?.endsAt : nil }
     var now: Date { helper.now }
+    var turnsBackOnWhenLeftAlone: Bool {
+        model.status.automaticOffReason == .overheated && model.status.staysOnUntilTurnedOff && helper.powerConditionReader.conditions.thermalPressureLevel == 0
+    }
+
     var isSleepDisabled: Bool { helper.sleepControl.isSleepDisabled == true }
 
     // 패널의 스위치, 글, 골라진 칸

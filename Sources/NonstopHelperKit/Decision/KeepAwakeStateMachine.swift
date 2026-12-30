@@ -6,6 +6,14 @@ struct KeepAwakeStateMachine {
     static let numberOfReservedWakes = 2
     static let overheatedThermalPressureLevel = Int(kOSThermalPressureLevelHeavy.rawValue)
 
+    // 잠든 맥은 식었는지 알 수 없어 이 간격으로 깨어나 확인함. 식자마자 켜면 곧 다시 뜨거워지므로, 꺼 두는 가장 짧은 시간이기도 함
+    static let coolingCheckInterval: TimeInterval = 600
+
+    private struct OverheatingCutoff {
+        let earliestEnd: Date
+        var nextCheck: Date
+    }
+
     private(set) var settings: NonstopSettings?
     private var reasons: [KeepAwakeReason] = []
     private var metConditions: [KeepAwakeReason.Trigger] = []
@@ -13,6 +21,7 @@ struct KeepAwakeStateMachine {
     private var stopReason: AutomaticOffReason?
     private var isCutOffByLowBattery = false
     private var isKeptOnDespiteLowBattery = false
+    private var overheatingCutoff: OverheatingCutoff?
     private var wasLowPowerModeOn: Bool?
     private var upcomingWakes: [UpcomingWake] = []
     private var screenRequests: [AgentScreenRequest] = []
@@ -32,6 +41,7 @@ struct KeepAwakeStateMachine {
         switch command {
         case .turnOn(let duration):
             isCutOffByLowBattery = false
+            overheatingCutoff = nil
             let endDate = duration.endDate(startingAt: now, calendar: calendar)
             // 시간을 정하면 어댑터나 Wi-Fi가 연결돼 있어도 그때 끔
             if endDate != nil { reasons.removeAll { metConditions.contains($0.trigger) } }
@@ -67,22 +77,25 @@ struct KeepAwakeStateMachine {
         updateReasonsForConditions(settings, isPowerAdapterConnected: conditions.isPowerAdapterConnected)
         screenRequests.removeAll { $0.endsAt <= now }
         stopIfLowPowerModeTurnedOn(settings, isLowPowerModeOn: conditions.isLowPowerModeOn)
-        stopIfOverheated(settings, conditions)
+        let coolingCheckResult = updateOverheatingCutoff(settings, conditions, now: now)
         cutOffIfBatteryIsLow(settings.lowBatteryCutoff, conditions)
         callingProcessesOfAgents = callingProcessesOfAgents.filter { name, _ in reasons.contains { $0.trigger.agentName == name } }
         upcomingWakes = UpcomingWake.nearest(Self.numberOfReservedWakes, in: settings.scheduledWakes, after: now, calendar: calendar)
+        let coolingCheckDate = isCutOffByLowBattery || !canTurnBackOnAfterCooling(settings, conditions) ? nil : overheatingCutoff?.nextCheck
         return KeepAwakeDecision(
             status: status(under: conditions),
             scheduledWakeResults: scheduledWakeResults,
             upcomingWakes: upcomingWakes,
-            nextDecisionDate: (reasons.compactMap(\.endsAt) + screenRequests.map(\.endsAt) + upcomingWakes.map(\.date)).min()
+            coolingCheckDate: coolingCheckDate,
+            coolingCheckResult: coolingCheckResult,
+            nextDecisionDate: (reasons.compactMap(\.endsAt) + screenRequests.map(\.endsAt) + upcomingWakes.map(\.date) + [coolingCheckDate].compactMap(\.self)).min()
         )
     }
 
     private func status(under conditions: PowerConditions) -> NonstopStatus {
         var status = NonstopStatus()
         status.keepAwakeReasons = reasons
-        status.automaticOffReason = isCutOffByLowBattery ? .lowBattery : stopReason
+        status.automaticOffReason = isCutOffByLowBattery ? .lowBattery : overheatingCutoff != nil ? .overheated : stopReason
         status.isKeptOnDespiteLowBattery = isKeptOnDespiteLowBattery
         status.batteryPercent = conditions.batteryPercent
         status.isPowerAdapterConnected = conditions.isPowerAdapterConnected
@@ -102,6 +115,11 @@ struct KeepAwakeStateMachine {
     private mutating func turnOn(for request: AgentKeepAwakeRequest, under conditions: PowerConditions, now: Date, calendar: Calendar) throws(HelperFailure) {
         guard request.endsAt > now else { throw .endTimeNotInFuture }
         var turnedOn = self
+        if overheatingCutoff != nil {
+            // 다시 켤 수 없는 동안 에이전트가 켜면 에이전트의 것만 켜짐
+            if let settings, !canTurnBackOnAfterCooling(settings, conditions) { turnedOn.reasons = [] }
+            turnedOn.overheatingCutoff = nil
+        }
         turnedOn.reasons.removeAll { $0.trigger.agentName == request.agentName }
         turnedOn.addReason(KeepAwakeReason(.requestedByAgent(name: request.agentName, note: request.note), endsAt: request.endsAt))
         var preview = turnedOn
@@ -121,6 +139,7 @@ struct KeepAwakeStateMachine {
         self.stopReason = stopReason
         isCutOffByLowBattery = false
         isKeptOnDespiteLowBattery = false
+        overheatingCutoff = nil
     }
 
     private mutating func endLowBatteryCutoff(_ cutoff: LowBatteryCutoff) {
@@ -165,12 +184,34 @@ struct KeepAwakeStateMachine {
         if hasJustTurnedOn, settings.turnsOffWhenLowPowerModeTurnsOn, !reasons.isEmpty { removeAllReasons(because: .lowPowerModeTurnedOn) }
     }
 
-    private mutating func stopIfOverheated(_ settings: NonstopSettings, _ conditions: PowerConditions) {
-        guard settings.turnsOffWhenOverheated, !reasons.isEmpty, !isCutOffByLowBattery else { return }
+    private mutating func updateOverheatingCutoff(_ settings: NonstopSettings, _ conditions: PowerConditions, now: Date) -> KeepAwakeDecision.CoolingCheckResult? {
+        guard settings.turnsOffWhenOverheated, !reasons.isEmpty else {
+            overheatingCutoff = nil
+            return nil
+        }
         let isOverheated = conditions.thermalPressureLevel.map { $0 >= Self.overheatedThermalPressureLevel } ?? true
-        // 가방 안에서 뜨거워지는 것을 막는 제한이므로 모니터로 쓰는 동안에는 끄지 않음. 앱은 연결하자마자 외부 화면을 알려 주므로 그 전에는 끄지 않고 기다림
-        // 덮개 값이 없는 맥(Mac mini 등)은 덮개가 없는 것이므로 해당하지 않음
-        if conditions.isLidClosed == true, conditions.hasExternalDisplay == false, isOverheated { removeAllReasons(because: .overheated) }
+        guard let cutoff = overheatingCutoff else {
+            // 가방 안에서 뜨거워지는 것을 막는 제한이므로 모니터로 쓰는 동안에는 끄지 않음. 앱은 연결하자마자 외부 화면을 알려 주므로 그 전에는 끄지 않고 기다림
+            // 덮개 값이 없는 맥(Mac mini 등)은 덮개가 없는 것이므로 해당하지 않음
+            if conditions.isLidClosed == true, conditions.hasExternalDisplay == false, isOverheated, !isCutOffByLowBattery {
+                let firstCheck = now + Self.coolingCheckInterval
+                overheatingCutoff = OverheatingCutoff(earliestEnd: firstCheck, nextCheck: firstCheck)
+            }
+            return nil
+        }
+        let canTurnBackOn = canTurnBackOnAfterCooling(settings, conditions)
+        let isLimitedByHeat = conditions.isLidClosed == true && conditions.hasExternalDisplay != true
+        if canTurnBackOn, !isLimitedByHeat || (!isOverheated && now >= cutoff.earliestEnd) {
+            overheatingCutoff = nil
+            return .cooledDown
+        }
+        guard now >= cutoff.nextCheck else { return nil }
+        overheatingCutoff?.nextCheck = now + Self.coolingCheckInterval
+        return canTurnBackOn ? .stillOverheated : nil
+    }
+
+    private func canTurnBackOnAfterCooling(_ settings: NonstopSettings, _ conditions: PowerConditions) -> Bool {
+        settings.turningBackOnAfterCooling == .always || conditions.isPowerAdapterConnected
     }
 
     private mutating func cutOffIfBatteryIsLow(_ cutoff: LowBatteryCutoff, _ conditions: PowerConditions) {

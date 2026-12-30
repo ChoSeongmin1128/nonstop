@@ -33,7 +33,7 @@ When you first turn Nonstop on, it opens System Settings so you can [allow it in
 - Turns off after 2 hours, at a time you pick, or when you say so
 - Dims the screen when idle without locking the Mac, or keeps the display on
 - Turns on by itself when you plug in the power adapter or join a chosen Wi-Fi network
-- Turns off when the battery is low (20% by default), and when macOS throttles for heat with the lid closed and no external display
+- Turns off when the battery is low (20% by default), and when macOS throttles for heat with the lid closed and no external display. Turns back on when the Mac cools down
 - Optionally slows down apps to save battery while the lid is closed with no power adapter or external display. You choose which apps stay at full speed
 - Lets scripts and AI agents keep the Mac awake with `nonstopctl`
 - Available in English, Korean, Japanese, and Simplified Chinese

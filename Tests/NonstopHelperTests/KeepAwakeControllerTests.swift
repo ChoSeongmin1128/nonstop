@@ -142,6 +142,35 @@ struct KeepAwakeControllerTests {
         #expect(helper.sleepControl.isSleepDisabled == false)
     }
 
+    @Test func wakesToCheckWhetherTheClosedMacHasCooledDown() async throws {
+        helper.attachApp()
+        helper.controller.reportExternalDisplay(isConnected: false)
+        try helper.controller.carryOut(.turnOn(.indefinite))
+        helper.changeConditions { $0.isLidClosed = true; $0.thermalPressureLevel = 2 }
+        #expect(helper.wakeControl.datesReservedByNonstop == [december2026(28, 18, 10)])
+        try await waitUntil { helper.sleepControl.sleepRequestCount == 1 }
+        helper.now = december2026(28, 18, 10)
+        helper.controller.systemDidWake()
+        #expect(helper.wakeControl.datesReservedByNonstop == [december2026(28, 18, 20)])
+        try await waitUntil { helper.sleepControl.sleepRequestCount == 2 }
+        #expect(helper.sleepControl.sleepRequestCount == 2)
+        helper.now = december2026(28, 18, 20)
+        helper.changeConditions { $0.thermalPressureLevel = 0 }
+        #expect(helper.controller.status.isOn)
+        #expect(helper.sleepControl.isSleepDisabled == true)
+        #expect(helper.wakeControl.userActivityReportCount == 1)
+        #expect(helper.wakeControl.datesReservedByNonstop.isEmpty)
+    }
+
+    @Test func quittingWhileOverheatedCancelsTheCheck() throws {
+        helper.attachApp()
+        helper.controller.reportExternalDisplay(isConnected: false)
+        try helper.controller.carryOut(.turnOn(.indefinite))
+        helper.changeConditions { $0.isLidClosed = true; $0.thermalPressureLevel = 2 }
+        helper.controller.clientDidDisconnect(sessionID: helper.appSessionID)
+        #expect(helper.wakeControl.datesReservedByNonstop.isEmpty)
+    }
+
     @Test func restoresEvenIfTheMarkDisappearsWhileOn() throws {
         helper.attachApp()
         try helper.controller.carryOut(.turnOn(.indefinite))

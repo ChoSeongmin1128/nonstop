@@ -2653,6 +2653,34 @@
         }
       }
     },
+    "식으면 다시 켜기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn back on after cooling down"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷えたら再びオン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "식으면 다시 켜기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷却后重新打开"
+          }
+        }
+      }
+    },
     "실행 복귀" : {
       "localizations" : {
         "en" : {
@@ -3638,6 +3666,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接电源适配器时重新打开"
+          }
+        }
+      }
+    },
+    "전원 어댑터 연결 시에만" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only on Power Adapter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電源アダプタ使用時のみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전원 어댑터 연결 시에만"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅使用电源适配器时"
           }
         }
       }
@@ -4683,6 +4739,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不能同时使用的选项：%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "항상" : {
+      "comment" : "과열로 꺼진 뒤 식으면 전원과 상관없이 다시 켬",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常に"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "항상"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始终"
           }
         }
       }

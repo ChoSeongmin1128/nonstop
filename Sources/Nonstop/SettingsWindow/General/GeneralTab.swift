@@ -46,6 +46,9 @@ struct GeneralTab: View {
             .padding(.leading, Self.dependentRowInset)
             .disabled(!cutoff.wrappedValue.isEnabled)
             SettingSwitch(title: String(localized: "과열 시 끄기"), caption: String(localized: "모니터 없이 덮은 채 macOS가 과열로 성능을 제한할 때"), isOn: model.settingBinding(\.turnsOffWhenOverheated))
+            SettingSegmentedPicker(title: String(localized: "식으면 다시 켜기"), options: TurningBackOnAfterCooling.allCases, optionTitle: \.title, selection: model.settingBinding(\.turningBackOnAfterCooling))
+                .padding(.leading, Self.dependentRowInset)
+                .disabled(!model.settings.turnsOffWhenOverheated)
             SettingSwitch(title: String(localized: "저전력 모드 시 끄기"), isOn: model.settingBinding(\.turnsOffWhenLowPowerModeTurnsOn))
         }
     }

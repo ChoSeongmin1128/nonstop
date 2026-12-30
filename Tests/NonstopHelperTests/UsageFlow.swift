@@ -40,6 +40,12 @@ struct UsageFlow: CustomTestStringConvertible, Sendable {
         return settings
     }()
 
+    private static let settingsTurningBackOnOnlyOnPowerAdapter: NonstopSettings = {
+        var settings = NonstopSettings()
+        settings.turningBackOnAfterCooling = .onlyOnPowerAdapter
+        return settings
+    }()
+
     private static let twoHours = UsageAction.choose(.minutes(120)), indefinitely = UsageAction.choose(.indefinite)
     private static let until8 = "켜짐, 오늘 오후 8:00까지 [2시간]", onByAdapter = "켜짐, 전원 어댑터 연결됨 [무기한]", onIndefinitely = "켜짐, 무기한 [무기한]"
 
@@ -132,10 +138,13 @@ struct UsageFlow: CustomTestStringConvertible, Sendable {
             (.batteryDrops(to: 15), onByAdapter), (twoHours, until8), (.unplug, "꺼짐, 배터리 부족 [2시간]"), (.plugIn, until8), (indefinitely, onIndefinitely), (.unplug, "꺼짐, 배터리 부족 [무기한]"), (.plugIn, onIndefinitely),
         ]),
         UsageFlow(name: "모니터 없이 덮은 채 과열", startsWithPowerAdapter: true, steps: [
-            (twoHours, until8), (.closeLid, until8), (.overheat, "꺼짐, 과열 [2시간]"), (.coolDown, "꺼짐, 과열 [2시간]"), (.openLid, "꺼짐, 과열 [2시간]"), (.unplug, "꺼짐, 과열 [2시간]"), (.plugIn, onByAdapter),
+            (twoHours, until8), (.closeLid, until8), (.overheat, "꺼짐, 과열 [2시간]"), (.coolDown, "꺼짐, 과열 [2시간]"), (.pass(minutes: 10), until8), (.overheat, "꺼짐, 과열 [2시간]"), (.pass(minutes: 110), "꺼짐 [2시간]"),
         ]),
-        UsageFlow(name: "과열로 꺼진 뒤 다시 켬", steps: [
-            (indefinitely, onIndefinitely), (.closeLid, onIndefinitely), (.overheat, "꺼짐, 과열 [무기한]"), (.coolDown, "꺼짐, 과열 [무기한]"), (.openLid, "꺼짐, 과열 [무기한]"), (.switchOn, onIndefinitely),
+        UsageFlow(name: "배터리로 덮은 채 과열, 식기 전에 엶", steps: [
+            (indefinitely, onIndefinitely), (.closeLid, onIndefinitely), (.overheat, "꺼짐, 과열 [무기한]"), (.pass(minutes: 10), "꺼짐, 과열 [무기한]"), (.coolDown, onIndefinitely), (.overheat, "꺼짐, 과열 [무기한]"), (.openLid, onIndefinitely),
+        ]),
+        UsageFlow(name: "과열로 꺼진 뒤 어댑터 연결 시에만 다시 켜기", settings: settingsTurningBackOnOnlyOnPowerAdapter, steps: [
+            (twoHours, until8), (.closeLid, until8), (.overheat, "꺼짐, 과열 [2시간]"), (.coolDown, "꺼짐, 과열 [2시간]"), (.pass(minutes: 30), "꺼짐, 과열 [2시간]"), (.plugIn, until8),
         ]),
     ]
 

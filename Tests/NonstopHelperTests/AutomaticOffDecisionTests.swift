@@ -101,21 +101,130 @@ struct AutomaticOffDecisionTests {
         #expect(throws: HelperFailure.stoppedByLimit(.overheated)) { try scenario.send(.turnOnForAgent(agentRequest)) }
     }
 
-    @Test func overheatingWithTheLidClosedTurnsOffForGood() throws {
-        var scenario = KeepAwakeScenario(isPowerAdapterConnected: true)
-        try scenario.send(.turnOn(.indefinite))
+    private func scenarioCutOffByOverheating(settings: NonstopSettings = NonstopSettings(), duration: KeepAwakeDuration = .indefinite) throws -> KeepAwakeScenario {
+        var scenario = KeepAwakeScenario(settings: settings)
+        try scenario.send(.turnOn(duration))
         scenario.changeConditions { $0.thermalPressureLevel = 4 }
         #expect(scenario.isOn)
         scenario.changeConditions { $0.isLidClosed = true; $0.thermalPressureLevel = 1 }
         #expect(scenario.isOn)
         scenario.changeConditions { $0.thermalPressureLevel = 2 }
-        #expect(scenario.status.keepAwakeReasons.isEmpty)
-        #expect(scenario.status.automaticOffReason == .overheated)
-        scenario.changeConditions { $0.thermalPressureLevel = 0 }
         #expect(!scenario.isOn)
-        try scenario.send(.turnOn(.indefinite))
+        #expect(scenario.status.automaticOffReason == .overheated)
+        return scenario
+    }
+
+    private var settingsTurningBackOnOnlyOnPowerAdapter: NonstopSettings {
+        var settings = NonstopSettings()
+        settings.turningBackOnAfterCooling = .onlyOnPowerAdapter
+        settings.turnsOnWhenPowerAdapterConnects = false
+        return settings
+    }
+
+    @Test func overheatingTurnsBackOnAtTheCheckAfterCoolingDown() throws {
+        var scenario = try scenarioCutOffByOverheating()
+        #expect(scenario.decision.wakeDates == [december2026(28, 18, 10)])
+        #expect(scenario.decision.nextDecisionDate == december2026(28, 18, 10))
+        scenario.changeConditions { $0.thermalPressureLevel = 0 }
+        scenario.pass(minutes: 9)
+        #expect(!scenario.isOn)
+        scenario.pass(minutes: 1)
+        #expect(scenario.triggers == [.turnedOnByUser])
         #expect(scenario.isOn)
-        #expect(scenario.status.automaticOffReason == nil)
+        #expect(scenario.decision.coolingCheckResult == .cooledDown)
+        #expect(scenario.decision.wakeDates.isEmpty)
+    }
+
+    @Test func stillOverheatedAtTheCheckIsCheckedAgainAndTurnsOnAsSoonAsItCools() throws {
+        var scenario = try scenarioCutOffByOverheating()
+        scenario.pass(minutes: 10)
+        #expect(!scenario.isOn)
+        #expect(scenario.decision.coolingCheckResult == .stillOverheated)
+        #expect(scenario.decision.wakeDates == [december2026(28, 18, 20)])
+        // 깨어난 직후에는 잠들기 전의 온도가 읽힐 수 있음
+        scenario.changeConditions { $0.thermalPressureLevel = 1 }
+        #expect(scenario.isOn)
+    }
+
+    @Test func overheatingAgainAfterTurningBackOnTurnsOffAgain() throws {
+        var scenario = try scenarioCutOffByOverheating()
+        scenario.changeConditions { $0.thermalPressureLevel = 0 }
+        scenario.pass(minutes: 10)
+        #expect(scenario.isOn)
+        scenario.changeConditions { $0.thermalPressureLevel = 2 }
+        #expect(scenario.status.automaticOffReason == .overheated)
+        #expect(scenario.decision.wakeDates == [december2026(28, 18, 20)])
+    }
+
+    @Test func turningBackOnOnlyOnPowerAdapterWaitsForIt() throws {
+        var scenario = try scenarioCutOffByOverheating(settings: settingsTurningBackOnOnlyOnPowerAdapter)
+        #expect(scenario.decision.wakeDates.isEmpty)
+        scenario.changeConditions { $0.thermalPressureLevel = 0 }
+        scenario.pass(minutes: 60)
+        #expect(!scenario.isOn)
+        #expect(scenario.decision.coolingCheckResult == nil)
+        scenario.changeConditions { $0.isPowerAdapterConnected = true }
+        #expect(scenario.triggers == [.turnedOnByUser])
+        #expect(scenario.isOn)
+    }
+
+    @Test func connectingThePowerAdapterWhileStillOverheatedStartsChecking() throws {
+        var scenario = try scenarioCutOffByOverheating(settings: settingsTurningBackOnOnlyOnPowerAdapter)
+        scenario.pass(minutes: 25)
+        scenario.changeConditions { $0.isPowerAdapterConnected = true }
+        #expect(!scenario.isOn)
+        #expect(scenario.decision.wakeDates.allSatisfy { $0 > scenario.now } && scenario.decision.wakeDates.count == 1)
+    }
+
+    @Test(arguments: [true, false])
+    func usingTheMacAgainTurnsBackOnWithoutWaiting(opensLid: Bool) throws {
+        var scenario = try scenarioCutOffByOverheating()
+        scenario.changeConditions { if opensLid { $0.isLidClosed = false } else { $0.hasExternalDisplay = true } }
+        #expect(scenario.isOn)
+        #expect(scenario.decision.wakeDates.isEmpty)
+    }
+
+    @Test func turningOffOrReachingTheEndWhileOverheatedStaysOff() throws {
+        var turnedOff = try scenarioCutOffByOverheating()
+        try turnedOff.send(.turnOff)
+        #expect(turnedOff.status.automaticOffReason == nil)
+        #expect(turnedOff.decision.wakeDates.isEmpty)
+        var ended = try scenarioCutOffByOverheating(duration: .minutes(5))
+        for var scenario in [turnedOff, ended] {
+            scenario.changeConditions { $0.thermalPressureLevel = 0 }
+            scenario.pass(minutes: 10)
+            #expect(!scenario.isOn)
+            #expect(scenario.decision.wakeDates.isEmpty)
+        }
+        ended.pass(minutes: 5)
+        #expect(ended.status.keepAwakeReasons.isEmpty)
+    }
+
+    @Test func lowBatteryWhileOverheatedStopsWakingTheMac() throws {
+        var scenario = try scenarioCutOffByOverheating()
+        scenario.changeConditions { $0.batteryPercent = 20; $0.thermalPressureLevel = 0 }
+        #expect(scenario.status.automaticOffReason == .lowBattery)
+        #expect(scenario.decision.wakeDates.isEmpty)
+        scenario.pass(minutes: 10)
+        #expect(!scenario.isOn)
+        scenario.changeConditions { $0.isPowerAdapterConnected = true }
+        #expect(scenario.isOn)
+    }
+
+    @Test func agentTurnsOnOnlyItsOwnWhileWaitingForThePowerAdapter() throws {
+        var scenario = try scenarioCutOffByOverheating(settings: settingsTurningBackOnOnlyOnPowerAdapter)
+        #expect(throws: HelperFailure.stoppedByLimit(.overheated)) { try scenario.send(.turnOnForAgent(agentRequest)) }
+        #expect(scenario.triggers == [.turnedOnByUser])
+        scenario.changeConditions { $0.thermalPressureLevel = 0 }
+        try scenario.send(.turnOnForAgent(agentRequest))
+        #expect(scenario.isOn)
+        #expect(scenario.triggers.map(\.agentName) == ["Claude"])
+    }
+
+    @Test func turningOffTheLimitTurnsBackOn() throws {
+        var scenario = try scenarioCutOffByOverheating()
+        try scenario.changeSettings { $0.turnsOffWhenOverheated = false }
+        #expect(scenario.isOn)
     }
 
     @Test(arguments: [true, nil] as [Bool?])

@@ -53,8 +53,10 @@ struct UsageFlowTests {
         }
         let panel = nonstop.panel, wasOn = nonstop.isShownAsOn
         guard let endDate = nonstop.shownEndDate else {
+            // 과열로 꺼졌다가 식었으면 저절로 다시 켜짐
+            let isOnLater = wasOn || nonstop.turnsBackOnWhenLeftAlone
             await nonstop.perform(.pass(minutes: 60 * 24))
-            return nonstop.isShownAsOn == wasOn && nonstop.isSleepDisabled == wasOn ? nil : "\(panel)인데 하루 뒤 \(nonstop.panel)"
+            return nonstop.isShownAsOn == isOnLater && nonstop.isSleepDisabled == isOnLater ? nil : "\(panel)인데 하루 뒤 \(nonstop.panel)"
         }
         await nonstop.perform(.pass(minutes: Int(endDate.timeIntervalSince(nonstop.now) / 60) - 1))
         if !nonstop.isShownAsOn { return "\(panel)인데 그 전에 \(nonstop.panel)" }
