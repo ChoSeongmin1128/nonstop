@@ -27,6 +27,9 @@ for catalog in Localizable InfoPlist; do
     xcrun xcstringstool compile "Resources/$catalog.xcstrings" --output-directory "$app/Contents/Resources"
 done
 
+# 만드는 곳의 umask가 077이었으면 캐시에서 복사한 파일을 설치한 사람의 다른 계정이 읽지 못함
+chmod -R a+rX "$app"
+
 identity="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Developer ID Application/ {print $2; exit}')}"
 [ -n "$identity" ] || { echo "Developer ID Application 인증서가 없습니다." >&2; exit 1; }
 # 앱, 도우미, 명령어는 서로의 팀과 식별자를 확인하므로 식별자를 직접 지정함

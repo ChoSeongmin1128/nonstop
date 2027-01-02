@@ -1,7 +1,7 @@
 #!/bin/bash
 # Nonstop 배포본을 만들고 게시함. 순서와 되돌리는 법은 docs/releasing.md에 있음
 set -euo pipefail
-# 만드는 곳의 umask가 077이면 설치한 사람의 다른 계정에서 앱이 열리지 않음
+# 만드는 곳의 umask가 077이면 DMG와 cask도 만든 사람만 읽을 수 있음
 umask 022
 cd "$(dirname "$0")/.."
 

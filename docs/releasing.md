@@ -128,7 +128,7 @@ git push origin "$(git commit-tree "$(git hash-object -w -t tree /dev/null)" -m 
 
 | 순서 | 하는 일 | 막는 문제 |
 |---|---|---|
-| 앱 | `Scripts/build-app.sh`에 Apple 시각을 주어 만들고 서명, 식별자, 업데이트 설정을 검사함 | 도우미나 Sparkle의 서명이 달라 켜지지 않는 앱 |
+| 앱 | `Scripts/build-app.sh`에 Apple 시각을 주어 만들고 서명, 식별자, 파일 권한, 업데이트 설정을 검사함 | 도우미나 Sparkle의 서명이 달라 켜지지 않는 앱, 다른 계정에서 열리지 않는 앱 |
 | 앱 공증 | 앱을 공증하고 결과를 붙임 | 인터넷 없이 처음 열 때 막히는 앱 |
 | DMG | DMG를 만들고 서명, 공증한 뒤 마운트해 안의 앱을 다시 검사함 | Gatekeeper가 막는 DMG |
 | appcast | 이 버전 하나만 든 `appcast.xml`을 만들고 서명함. 앱에 든 공개키로 DMG 서명을 확인함 | 설치된 앱이 거부하는 업데이트, 옛 항목에 섞인 새 서명 |

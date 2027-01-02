@@ -38,6 +38,8 @@ while IFS= read -r -d '' file; do
     ! codesign -d --entitlements - --xml "$file" 2>/dev/null | grep -q get-task-allow || problems+=("$name: 디버그 권한(get-task-allow) 있음")
 done < <(find "$contents" -type f -print0)
 
+files_others_cannot_open="$(find "$app" ! -type l \( ! -perm -a+r -o -perm -u+x ! -perm -a+x \))"
+[ -z "$files_others_cannot_open" ] || problems+=("다른 계정이 열 수 없는 파일: $files_others_cannot_open")
 codesign --verify --deep --strict "$app" 2>/dev/null || problems+=("codesign 검증 실패")
 files_with_home_path="$(LC_ALL=C grep -rlaF "$HOME/" "$contents" || true)"
 [ -z "$files_with_home_path" ] || problems+=("만든 사람의 홈 폴더 경로가 들어 있음: $files_with_home_path")
