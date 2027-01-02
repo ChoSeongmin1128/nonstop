@@ -4,25 +4,23 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Nonstop</title>
         <item>
-            <title>0.1.4</title>
-            <pubDate>Wed, 30 Dec 2026 02:39:43 +0900</pubDate>
+            <title>0.1.5</title>
+            <pubDate>Sat, 02 Jan 2027 21:14:26 +0900</pubDate>
             <link>https://github.com/ChoSeongmin1128/nonstop</link>
-            <sparkle:version>5</sparkle:version>
-            <sparkle:shortVersionString>0.1.4</sparkle:shortVersionString>
+            <sparkle:version>6</sparkle:version>
+            <sparkle:shortVersionString>0.1.5</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[- An external monitor's brightness is now restored even if the monitor changes it while turning on. Turning a monitor off no longer changes its brightness.
-- The menu bar icon keeps its shape while it moves, and moves more slowly.
-- Nonstop now keeps a log for finding problems in `~/Library/Application Support/Nonstop/Logs`. It stays on your Mac and is not sent anywhere.
+            <description sparkle:format="markdown"><![CDATA[- After turning off because of overheating, Nonstop now turns back on by itself once your Mac has cooled down, even while the lid is closed. It checks every 10 minutes.
+- To allow this only while a power adapter is connected, change "Turn back on after cooling down" in Settings.
 
-- 외부 모니터가 켜지면서 밝기를 바꾸더라도 원래 밝기로 되돌립니다. 모니터를 끌 때는 밝기를 바꾸지 않습니다.
-- 메뉴 막대 아이콘이 움직이는 동안에도 모양을 유지하고, 더 천천히 움직입니다.
-- 문제를 찾을 수 있도록 `~/Library/Application Support/Nonstop/Logs`에 기록을 남깁니다. 이 Mac에만 저장되고 밖으로 보내지 않습니다.
+- 과열로 꺼진 뒤 Mac이 식으면 덮개를 덮은 채로도 저절로 다시 켜집니다. 10분마다 확인합니다.
+- 전원 어댑터를 연결했을 때만 다시 켜지게 하려면 설정의 「식으면 다시 켜기」에서 바꿉니다.
 ]]></description>
-            <enclosure url="https://github.com/ChoSeongmin1128/nonstop/releases/download/v0.1.4/Nonstop-0.1.4.dmg" length="4413189" type="application/octet-stream" sparkle:edSignature="gE5OVeR/u6v/uWaglTYqfpOYJkj577hBXY9qhZoK02e2uhJrO7CgN4c0g5VSAwvKYdFYWNurppcBnMjEn4FpAQ=="></enclosure>
+            <enclosure url="https://github.com/ChoSeongmin1128/nonstop/releases/download/v0.1.5/Nonstop-0.1.5.dmg" length="4419827" type="application/octet-stream" sparkle:edSignature="5+saBxqioLjG13xwuo2wEPqY6Y3egtWZEUgYd7L8gf/ROJZQ7e8e4ctNjdBWbmD0aZhvnwr7dLp0wbtNP7QwBw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: ZRO0bFp1J590ejTyvfgteL7QRSLkcInWTu9HvvMt5uYp6bnkVy5AbKAz7fbVNkC775fTPy9U8Fn7nuXjPrLeAw==
-length: 2074
+edSignature: Zy2G6ulEqQgS9tn7Qkn9XS3vMGCrbKF/sPmm5zVEMbrzLL+ipANnFdSyPTXPUbx3nNFAzS+SDVg2MFZOwPhqDA==
+length: 1807
 -->
